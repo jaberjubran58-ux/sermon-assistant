@@ -38,12 +38,24 @@ button.danger{color:#ffb3a7}
 .tl b{color:var(--green)}
 .toast{position:fixed;bottom:22px;right:50%;transform:translateX(50%);background:var(--gold);color:#241a05;padding:10px 22px;border-radius:999px;font-weight:800;display:none;z-index:9}
 small.src{color:var(--mut)}
+.badge{display:inline-block;border:1px solid var(--gold);color:var(--gold);border-radius:999px;padding:1px 12px;font-size:15px;margin:2px}
+.badge.conf{border-color:var(--green);color:var(--green)}
+.chip{display:inline-block;background:var(--card2);border:1px solid var(--line);border-radius:999px;padding:4px 14px;margin:3px;font-size:16px}
+.mainnav{display:flex;gap:10px;margin:14px 0}.mainnav button{flex:1;font-size:21px;padding:16px 8px;border-radius:16px}
+.hero{background:linear-gradient(160deg,#2e2113,#17110b);border:1px solid var(--gold);border-radius:20px;padding:22px 18px;margin:14px 0}
+.hero h2{color:var(--txt);font-size:30px;line-height:1.5;margin:6px 0}
+.toc div{padding:10px 4px;border-bottom:1px solid var(--line);font-size:20px}
+.toc b{color:var(--gold);display:inline-block;min-width:34px}
+.result{display:block;width:100%;text-align:right;border-radius:14px;padding:12px 14px;margin:8px 0;background:var(--card);font-size:18px;line-height:1.7}
+table.cmp{width:100%;border-collapse:collapse;font-size:17px}table.cmp td,table.cmp th{border:1px solid var(--line);padding:8px;vertical-align:top;text-align:right}
+.fontbar{text-align:left}.fontbar button{padding:4px 14px;font-size:16px}
 </style>
 </head>
 <body>
 <main id="app"></main>
 <div class="toast" id="toast"></div>
 <script src="data.js"></script>
+<script src="study.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

@@ -23,6 +23,14 @@ async function render(){
  if(state.view==="home") return renderHome(app);
  if(state.view==="preview") return renderPreview(app);
  if(state.view==="file") return renderFile(app);
+ if(state.view==="study") return renderStudy(app);
+ if(state.view==="books") return renderBooks(app);
+ if(state.view==="bookStudy") return renderBookStudy(app);
+ if(state.view==="passage") return renderPassagePicker(app);
+ if(state.view==="passageStudy") return renderPassageStudy(app);
+ if(state.view==="topics") return renderTopics(app);
+ if(state.view==="timeline") return renderTimeline(app);
+ if(state.view==="places") return renderPlaces(app);
 }
 async function renderHome(app){
  await loadBooks();
@@ -32,7 +40,10 @@ async function renderHome(app){
   <div class="verse" style="font-size:26px">«سِرَاجٌ لِرِجْلِي كَلَامُكَ وَنُورٌ لِسَبِيلِي»</div>
   <div class="mut">المزمور 119: 105 — فاندايك</div>
   <h1>مساعد بناء العظات</h1>
+  <div class="mut">بناء عظة بالسجع + بحث ودراسة: سياق وخلفية ونقاط رئيسية</div>
  </div>
+ ${mainNav("home")}
+ <div class="fontbar"><button id="fontDown">أ-</button><button id="fontUp">أ+</button></div>
  <div class="card">
   <h2>حدّد نص العظة</h2>
   <label>السفر</label><select id="book">${opts}</select>
@@ -68,6 +79,10 @@ async function renderHome(app){
   <button id="aiSave">حفظ على هاتفي</button> <button id="aiClear" class="danger">حذف المفتاح</button>
   <div id="aiMsg" class="mut"></div>
  </div>`;
+ wireNav();
+ const fs0=+localStorage.getItem("sermon-font")||19;if(document.body)document.body.style.fontSize=fs0+"px";
+ $("#fontUp").onclick=()=>{const n=Math.min(26,(+localStorage.getItem("sermon-font")||19)+1);localStorage.setItem("sermon-font",n);if(document.body)document.body.style.fontSize=n+"px";};
+ $("#fontDown").onclick=()=>{const n=Math.max(16,(+localStorage.getItem("sermon-font")||19)-1);localStorage.setItem("sermon-font",n);if(document.body)document.body.style.fontSize=n+"px";};
  const bookSel=$("#book"), chSel=$("#chapter");
  bookSel.value="ROM";
  function fillCh(){const b=bookByCode(bookSel.value);chSel.innerHTML=Array.from({length:b.chapters},(_,i)=>`<option>${i+1}</option>`).join("");}
@@ -130,6 +145,7 @@ async function renderFile(app){
  $("#copyAll").onclick=async()=>{await navigator.clipboard.writeText(structureText(f));toast("نُسخ هيكل العظة كاملاً");};
  document.querySelectorAll("[data-title]").forEach(el=>el.onclick=()=>{f.chosenTitle=+el.dataset.title;saveFiles();render();});
  document.querySelectorAll("[data-intro]").forEach(el=>el.onclick=()=>{f.chosenIntro=+el.dataset.intro;saveFiles();render();});
+ wireStudyLinks(app);
 }
 function axisTitleHtml(t){const parts=t.split(" ");const last=parts.pop();return esc(parts.join(" "))+' <span class="gold">'+esc(last)+"</span>";}
 function tabStructure(f){
@@ -143,7 +159,13 @@ function tabStructure(f){
  <p class="mut">محاور قصيرة على وزن واحد وقافية واحدة، تُقال كسلسلة واحدة ويربطها السامع بكلمتها المفتاحية.</p>
  ${f.axes.map((a,i)=>`<h3 class="axis-title">${i+1}. ${axisTitleHtml(a.title)} <span class="verse" style="font-size:18px">(${esc(a.ref)})</span></h3>
  <p>${esc(a.body)}</p><p><b class="gold">التطبيق:</b> ${esc(a.app)}</p>`).join("")}</div>
- <div class="card"><h2>الخاتمة والدعوة</h2><p>${esc(f.conclusion)}</p></div>`;
+ <div class="card"><h2>الخاتمة والدعوة</h2><p>${esc(f.conclusion)}</p></div>
+ <div class="card"><h2>خيط الترابط بين المحاور</h2>
+ <p>المحاور الثلاثة سلسلة واحدة على قافية واحدة: ${f.axes.map(x=>`<span class="gold">${esc(x.title)}</span>`).join(" ← ")}. ابدأ من النص، وانتقل بجملة رابطة، واختم كل محور بتطبيقه قبل الانتقال، فلا يشعر السامع بقفزات.</p>
+ <h3>أمثلة وتطبيقات موسعة</h3>
+ ${f.axes.map((x,i)=>`<p><b class="gold">المحور ${i+1}:</b> مثال من الحياة اليومية يقرّب الفكرة (بيت، عمل، كنيسة)، ثم تطبيق محدد: ${esc(x.app)}</p>`).join("")}
+ <h3>أسئلة للمناقشة بعد العظة</h3>
+ <p>1. أي محور لمسك أكثر، ولماذا؟ 2. ما خطوتك العملية هذا الأسبوع؟ 3. مع من تشارك كلمة اليوم؟</p></div>`;
 }
 function structureText(f){
  return [f.titles[f.chosenTitle],`${f.bookName} ${f.chapter}: ${f.from}-${f.to} — فاندايك`,"",
@@ -158,31 +180,51 @@ function tabDelivery(f){const d=f.delivery||{};
  <h3>الصوت والإيقاع والوقفات</h3><p>${esc(d.voice||"")}</p>
  <h3>خطة التوقيت</h3><p>${esc(d.timing||"")}</p>
  <h3>مزالق تُتجنب</h3><p>${esc(d.pitfalls||"")}</p>
- <h3>لحفظ المحاور</h3><p>قُل عناوين المحاور كسلسلة واحدة بصوت عالٍ ثلاث مرات، واربط كل محور بكلمته الذهبية الأخيرة؛ فالقافية تحملك من محور إلى الذي يليه دون ورقة.</p></div>`;
+ <h3>لحفظ المحاور</h3><p>قُل عناوين المحاور كسلسلة واحدة بصوت عالٍ ثلاث مرات، واربط كل محور بكلمته الذهبية الأخيرة؛ فالقافية تحملك من محور إلى الذي يليه دون ورقة.</p>
+ <h3>تدريب قبل الوعظ</h3>
+ <p>• اقرأ النص بصوت عالٍ ثلاث مرات بوقفات عند علامات الترقيم. • سجّل صوتك بهاتفك واستمع لسرعتك ووضوح مخارجك. • تدرّب على الانتقالات بين المحاور حتى تخرج بلا ورقة. • صلِّ بالنص قبل أن تعظ به.</p>
+ <h3>علامات الوقف في النص</h3>
+ <p>قف وقفة قصيرة بعد كل آية محورية، ووقفة أطول بعد سؤال بلاغي، وانظر في عيون السامعين قبل الجملة المفتاحية. الصمت المدروس جزء من الوعظ.</p>
+ <h3>جدول توقيت مقترح (30 دقيقة)</h3>
+ <table class="cmp"><tr><th>الجزء</th><th>الوقت</th></tr>
+ <tr><td>مقدمة</td><td>4 دقائق</td></tr><tr><td>قراءة النص</td><td>دقيقتان</td></tr>
+ <tr><td>كل محور من الثلاثة</td><td>6 دقائق</td></tr><tr><td>خاتمة ودعوة وصلاة</td><td>6 دقائق</td></tr></table></div>`;
 }
 async function tabText(f){
  const vs=await versesOf(f.book,f.chapter,f.from,f.to);
+ const data=await loadBook(f.book),chArr=data[f.chapter-1]||[];
+ const before=chArr.slice(Math.max(0,f.from-4),f.from-1),after=chArr.slice(f.to,f.to+3);
  return `<div class="card"><h2>النص — ${esc(f.bookName)} ${f.chapter}: ${f.from}-${f.to} (فاندايك)</h2>
  ${vs.map((v,i)=>`<p class="verse"><b class="gold">${f.from+i}</b> ${esc(v)}</p>`).join("")}
  <p class="mut">(${esc(f.bookName)} ${f.chapter}: ${f.from}-${f.to})</p>
+ ${before.length?`<h3>السياق القريب: ما يسبق</h3>${before.map((v,i)=>`<p class="verse"><b class="gold">${f.from-before.length+i}</b> ${esc(v)}</p>`).join("")}`:""}
+ ${after.length?`<h3>السياق القريب: ما يلي</h3>${after.map((v,i)=>`<p class="verse"><b class="gold">${f.to+1+i}</b> ${esc(v)}</p>`).join("")}`:""}
+ <h3>ملاحظات نصية وترجمية</h3>
+ <p>نص فاندايك مبني أساساً على النص المستلم (Textus Receptus) في العهد الجديد؛ قد تختلف ترجمات حديثة مبنية على نستله-ألاند في مواضع محدودة. عند بناء نقطة على كلمة، قارن النص الأصلي وملاحظات الترجمة، ولا تبنِ عقيدة على قراءة مختلف فيها وحدها.</p>
  <h3>ترجمات مساعدة</h3>
  <p>النص أعلاه حرفياً من ترجمة فاندايك (مشاع عام). ترجمتا «العربية المبسطة» و«كتاب الحياة» محميتان بحقوق نشر، فلا تُدمج نصوصهما هنا؛ اقرأهما من مصدرهما الرسمي للمقارنة، وأي صياغة مبسطة في هذا التطبيق هي شرح من عندنا لا نص الترجمة.</p></div>`;
 }
 function tabContext(f){const c=f.context||{};
- const rows=[["الكاتب",c.author],["المخاطَبون",c.audience],["الزمان والمكان",c.timeplace],["ما يسبق النص",c.before],["ما يليه",c.after],["الخلفية التاريخية",c.background]];
- return `<div class="card"><h2>الأرضية التمهيدية وسياق النص</h2>${rows.map(([k,v])=>v?`<h3>${k}</h3><p>${esc(v)}</p>`:"").join("")}</div>`;
+ const rows=[["الكاتب",c.author],["المخاطَبون",c.audience],["الزمان والمكان",c.timeplace],["السياق القريب: ما يسبق النص",c.before],["السياق القريب: ما يليه",c.after],["الخلفية التاريخية",c.background]];
+ return mainPointsHtml(f.book)
+ +`<div class="card"><h2>الأرضية التمهيدية وسياق النص</h2>${rows.map(([k,v])=>v?`<h3>${k}</h3><p>${esc(v)}</p>`:"").join("")}</div>`
+ +contextRichHtml(f.book)
+ +`<div class="card"><h2>دراسة السفر الكاملة</h2><button data-book="${f.book}">افتح دراسة خلفية سفر ${esc(f.bookName)} كاملة</button></div>`;
 }
 async function tabRefs(f){
  let out=`<div class="card"><h2>شواهد مرتبطة بالنص</h2><p class="mut">آيات تشرح النص وتكمله، بنصها الحرفي من فاندايك.</p>`;
  for(const r of f.refs||[]){
   const b=bookByCode(r.code);const name=b?shortName(b):r.code;
-  out+=`<h3>${esc(name)} ${r.ch}: ${r.v}</h3><p class="verse">${esc(await refText(r.code,r.ch,r.v))}</p>${r.note?`<p>${esc(r.note)}</p>`:""}`;
+  out+=`<h3>${esc(name)} ${r.ch}: ${r.v}</h3><p class="verse">${esc(await refText(r.code,r.ch,r.v))}</p>
+  <p><b class="gold">علاقته بالنص:</b> ${esc(r.note||"شاهد يشرح موضوع النص ويكمله من موضع آخر في الكتاب؛ قارن سياقه قبل الاستشهاد به.")}</p>
+  <button data-passage="${r.code}|${r.ch}|${r.v}|${r.v}">ادرس هذا الشاهد معمقاً</button>`;
  }
  return out+"</div>";
 }
 function tabCommentary(f){
  return `<div class="card"><h2>تفاسير موثوقة</h2><p class="mut">المفسرون المعتمدون: ${APPROVED_COMMENTATORS.join("، ")}. ملخصات بتصرف مع ذكر الاسم والمصدر دائماً، لا اقتباسات حرفية؛ النص الكتابي هو الأساس والتفسير خادم له.</p>
- ${(f.commentaries||[]).map(c=>`<h3>${esc(c.name)}</h3><small class="src">${esc(c.source)}</small><p>${esc(c.text)}</p>`).join("")}</div>`;
+ ${(f.commentaries||[]).map(c=>`<h3>${esc(c.name)}</h3><small class="src">${esc(c.source)}</small><p>${esc(c.text)}</p>`).join("")}
+ <h3>مقارنة بين المعتمدين السبعة</h3>${commentaryCompareHtml()}</div>`;
 }
 function tabOriginal(f){
  return `<div class="card"><h2>الكلمات باللغات الأصلية</h2>
@@ -191,13 +233,18 @@ function tabOriginal(f){
  <p><b class="gold">المعنى:</b> ${esc(o.meaning)}</p>
  <p><b class="gold">مواضع ورود:</b> ${esc(o.occ)}</p>
  ${o.use?`<p><b class="gold">في خدمة العظة:</b> ${esc(o.use)}</p>`:""}`).join("")}
- <p class="mut">تنبيه دقة: أي كلمة تُبنى عليها نقطة في العظة يُتحقق منها في قاموس مرجعي (ستونج، BDB للعبري، أبوت-سميث لليوناني).</p></div>`;
+ <p class="mut">تنبيه دقة: أي كلمة تُبنى عليها نقطة في العظة يُتحقق منها في قاموس مرجعي (ستونج، BDB للعبري، أبوت-سميث لليوناني). لا تبنِ معنى على جذر الكلمة وحده؛ السياق والاستعمال في مواضعها الأخرى هما الحكَم.</p>
+ <h3>كيف تدرس كلمة أصلية؟</h3>
+ <p>1. حدّد الكلمة ورقم سترونج. 2. اقرأ مواضع ورودها في سياقاتها. 3. لاحظ مدى دلالتها لا معنى واحداً جامداً. 4. اسأل: ماذا أضاف معناها الأصلي لفهم الآية؟ 5. قدّمها للسامعين ببساطة دون استعراض.</p></div>`;
 }
 function tabMaps(f){const m=f.maps||{};
  return `<div class="card"><h2>الخريطة الزمنية</h2><div class="tl">
  ${(m.timeline||[]).map(t=>`<div><b>${esc(t[0])}</b><br>${esc(t[1])}<br><span class="mut">${esc(t[2]||"")}</span></div>`).join("")}</div></div>
  <div class="card"><h2>الخريطة الجغرافية</h2>
- ${(m.places||[]).map((p,i)=>`<h3>${i+1}. ${esc(p[0])}</h3><p>${esc(p[1])}</p>`).join("")}</div>`;
+ ${svgMap((m.places||[]).map(p=>[p[0]]))}
+ ${(m.places||[]).map((p,i)=>`<h3>${i+1}. ${esc(p[0])}</h3><p>${esc(p[1])}</p>`).join("")}
+ <h3>مسافات تقريبية تفيد التصور</h3>
+ <p>أورشليم إلى بيت لحم نحو 8 كم؛ أورشليم إلى أريحا نحو 25 كم نزولاً؛ الناصرة إلى كفرناحوم نحو 30 كم؛ أورشليم إلى دمشق نحو 220 كم؛ كورنثوس إلى أثينا نحو 80 كم؛ أفسس إلى كولوسي نحو 160 كم. مسافات تقريبية للتصور الوعظي لا للملاحة.</p></div>`;
 }
 
 // ---------- توليد ملف جديد ----------
@@ -226,7 +273,7 @@ async function generateLocal(s){
  if(!refs.length) refs.push({code:"PSA",ch:119,v:105,note:"كلمة الله سراج للرجل ونور للسبيل."});
  return {id:"f"+Date.now(),book:s.code,bookName:name,chapter:s.ch,from:s.from,to:s.to,
   occasion:s.occasion,focus:s.focus,
-  titles:[`«${kwName}ٌ يوقظُ الوجدان»`,`«كلمةٌ تُحيي الإيمان»`,`«وعدٌ يرفعُ الخسران»`],
+  titles:[`«${kwName}ٌ يوقظُ الوجدان»`,`«كلمةٌ تُحيي الإيمان»`,`«وعدٌ يرفعُ الخسران»`,`«قلبٌ يقبلُ باطمئنان»`,`«نورٌ يبدّدُ الأحزان»`],
   chosenTitle:0,
   intros:[
    `أوقات منفتّش عن جواب بعيد، وهو قريب منا بكلمة الله المفتوحة قدامنا. نصنا اليوم من ${name} بيحكي عن ${kwName}، وبيسأل كل واحد فينا: شو رح تعمل بهالكلمة اللي سمعتها؟`,
@@ -247,6 +294,8 @@ async function generateLocal(s){
   commentaries:[
    {name:"متى هنري",source:"تفسير متى هنري المختصر (مشاع عام) — منهج عام",text:"يقرأ هنري النص في سياقه الكتابي الكامل ويستخرج منه تعليماً عملياً للقلب والحياة؛ راجع شرحه لهذا المقطع تحديداً قبل الوعظ."},
    {name:"ألبرت بارنز",source:"ملاحظات بارنز (مشاع عام) — منهج عام",text:"يشرح بارنز معاني الكلمات والتراكيب ويقارن الشواهد؛ مفيد للتحقق من فهمك للنص قبل بناء المحاور."},
+   {name:"جون جيل",source:"شرح جون جيل (مشاع عام) — منهج عام",text:"شرح لاهوتي مفصّل يهتم بالكلمات الأصلية والتراث اليهودي؛ راجع شرحه لهذا المقطع تحديداً قبل الوعظ."},
+   {name:"آدم كلارك",source:"تفسير آدم كلارك (مشاع عام) — منهج عام",text:"يهتم باللغات الأصلية والخلفية التاريخية والجغرافية؛ مفيد لسياق النص قبل بناء المحاور."},
    {name:"وليام ماكدونالد (William MacDonald)",source:"تفسير الكتاب المقدس للمؤمن — منهج عام، ملخص بتصرف",text:"تفسير عملي مبسط يربط النص بحياة المؤمن اليومية؛ راجع شرحه لهذا المقطع تحديداً قبل الوعظ."},
    {name:"ديفيد كوزيك (David Guzik)",source:"تفسير Enduring Word — منهج عام، ملخص بتصرف",text:"شرح آية بآية بلغة واضحة مع خلفية تاريخية وتطبيق؛ راجع شرحه لهذا المقطع تحديداً قبل الوعظ."},
    {name:"ناشد حنا",source:"كتابات وتفاسير ناشد حنا الإنجيلية — منهج عام، ملخص بتصرف",text:"تعليم إنجيلي عملي يركز على التطبيق الشخصي للنص؛ راجع كتاباته حول هذا المقطع تحديداً قبل الوعظ."}],
@@ -268,5 +317,279 @@ async function generateAI(s,ai){
   titles:d.titles,chosenTitle:0,intros:d.intros,chosenIntro:0,central:d.central,axes:d.axes,conclusion:d.conclusion,
   delivery:d.delivery,context:d.context,refs:d.refs||[],original:d.original||[],commentaries:d.commentaries||[],maps:d.maps||{timeline:[],places:[]},notes:""};
 }
+
+// ---------- البحث والدراسة ----------
+const norm=s=>String(s||"").replace(/[ً-ٰٟ]/g,"").replace(/[إأآ]/g,"ا").replace(/ة/g,"ه").replace(/ى/g,"ي").replace(/ؤ/g,"و").replace(/ئ/g,"ي").trim();
+function confBadge(c){return `<span class="badge conf">● ${esc(c)}</span>`;}
+function mainNav(active){
+ return `<div class="mainnav">
+ <button data-nav="home" class="${active==="home"?"on":""}">✍️ بناء العظة</button>
+ <button data-nav="study" class="${active==="study"?"on":""}">📚 البحث والدراسة</button></div>`;
+}
+function wireNav(){
+ document.querySelectorAll("[data-nav]").forEach(b=>b.onclick=()=>{state.view=b.dataset.nav;render();window.scrollTo(0,0);});
+}
+function studySections(code){
+ const b=bookByCode(code),name=shortName(b),info=BOOK_INFO[code]||[],s=STUDY_BOOKS[code]||{};
+ if(code==="ROM") return ROMANS_RICH.sections;
+ return [
+  ["المقدمة والإطار العام",`الكاتب: ${info[0]} ${confBadge(s.conf||"راجح عند كثيرين")}. التاريخ: ${s.date}. مكان الكتابة/المسرح: ${s.place}. المخاطَبون: ${info[1]}. الغرض والموضوع العام: ${info[2]}. المسرح الجغرافي: ${info[3]}.`],
+  ["الخلفية السياسية",s.pol],["الخلفية الاجتماعية",s.soc],["الخلفية الدينية",s.rel],
+  ["الخلفية الاقتصادية",s.eco],["الخلفية الثقافية والأدبية",s.cul],
+  ["هل استخدم الكاتب الظروف المحيطة؟",s.use],
+  ["نصوص تضيئها الخلفيات",s.texts],
+  ["خط زمني",(s.tl||"").split("؛").map(x=>x.trim()).join("\n")],
+  ["أماكن وآثار",(s.places||"").split("؛").map(x=>x.trim()).join("\n")],
+  ["المصادر",`النص فاندايك حرفياً للآيات. خلفيات تاريخية عامة معروفة بدرجة ثقة معلّمة (${s.conf||"راجح عند كثيرين"})، وتفاسير معتمدة بملخصات بتصرف مع الاسم والمصدر: ${APPROVED_COMMENTATORS.join("، ")}. لا صور خارجية؛ الخرائط رسوم توضيحية مولّدة.`],
+ ];
+}
+function mainPoints(code){
+ if(code==="ROM") return ROMANS_RICH.mainPoints;
+ const info=BOOK_INFO[code]||[],s=STUDY_BOOKS[code]||{};
+ const texts=(s.texts||"").split("؛").map(x=>x.trim()).filter(Boolean);
+ return [
+  [info[2]||"موضوع السفر",texts[0]||"",`قلب سفر ${shortName(bookByCode(code))}: ${info[2]}، موجّه إلى ${info[1]}.`,"اربط عظتك أو دراستك بهذا القلب لا بفرع جانبي."],
+  ["الله يعمل في الظروف",texts[1]||"",s.use||"","ابحث عن عمل الله في ظروفك كما في ظروفهم."],
+  ["دعوة للاستجابة",texts[2]||texts[0]||"",`الخلفية الدينية: ${s.rel||""}`,"خطوة طاعة عملية هذا الأسبوع من نص السفر."],
+ ];
+}
+function mainPointsHtml(code){
+ return `<div class="card"><h2>النقاط الرئيسية</h2>
+ ${mainPoints(code).map((p,i)=>`<h3 class="axis-title">${i+1}. ${esc(p[0])} <span class="verse" style="font-size:17px">${esc(p[1])}</span></h3>
+ <p>${esc(p[2])}</p><p><b class="gold">التطبيق:</b> ${esc(p[3])}</p>`).join("")}</div>`;
+}
+function contextRichHtml(code){
+ const secs=studySections(code);
+ return `<div class="card"><h2>السياق والخلفية</h2>
+ ${secs.slice(0,8).map(([t,body])=>`<h3>${esc(t)}</h3>${body.split("\n").map(x=>`<p>${x}</p>`).join("")}`).join("")}</div>`;
+}
+async function renderStudy(app){
+ await loadBooks();
+ app.innerHTML=`<div style="text-align:center"><h1>البحث والدراسة</h1>
+ <div class="mut">ادرس الكتاب بالكتاب: خلفيات، شواهد، لغات أصلية، تفاسير معتمدة</div></div>
+ ${mainNav("study")}
+ <div class="card"><h2>بحث شامل</h2>
+ <input id="q" placeholder="ابحث بكلمة أو موضوع أو شاهد: إيمان، رومية 10، محبة الله...">
+ <div style="margin-top:10px"><button class="primary" id="doSearch">ابحث</button></div>
+ <div id="searchOut"></div></div>
+ <div class="card"><h2>أقسام الدراسة</h2>
+ <button class="filebtn" data-go="books">📖 خلفيات الأسفار — دراسة لكل سفر من 66</button>
+ <button class="filebtn" data-go="passage">🔍 دراسة آية / مقطع معمقة</button>
+ <button class="filebtn" data-go="topics">🗂️ فهرس المواضيع الكتابية</button>
+ <button class="filebtn" data-go="timeline">⏳ الخط الزمني العام</button>
+ <button class="filebtn" data-go="places">🗺️ الأماكن الكتابية</button></div>
+ <div class="card"><h2>دراسة مميزة</h2>
+ <button class="filebtn" id="romansStudy">رسالة بولس الرسول إلى أهل رومية — العالم الذي كُتبت فيه، وكيف تكلّم بولس إليه</button></div>`;
+ wireNav();
+ $("#romansStudy").onclick=()=>{state.bookStudy="ROM";state.view="bookStudy";render();window.scrollTo(0,0);};
+ document.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>{state.view=b.dataset.go;render();window.scrollTo(0,0);});
+ $("#doSearch").onclick=()=>doSearch($("#q").value);
+ $("#q").onkeydown=e=>{if(e.key==="Enter")doSearch(e.target.value);};
+}
+async function doSearch(raw){
+ const out=$("#searchOut"),q=norm(raw);
+ if(q.length<2){out.innerHTML='<p class="mut">اكتب كلمة من حرفين على الأقل.</p>';return;}
+ out.innerHTML='<p class="mut">جارٍ البحث في النص والدراسات والملفات…</p>';
+ await loadBooks();
+ let html="";
+ // شاهد مباشر؟
+ const m=raw.match(/(\d+)\s*[:：]\s*(\d+)/);
+ const bk=books.find(b=>q.includes(norm(shortName(b)))||norm(shortName(b)).includes(q.split(" ")[0]));
+ if(m&&bk) html+=`<h3>دراسة مقطع</h3><button class="result" data-passage="${bk.code}|${m[1]}|${m[2]}|${m[2]}">🔍 دراسة ${esc(shortName(bk))} ${m[1]}: ${m[2]} معمقة</button>`;
+ // مواضيع
+ const tp=TOPICS.filter(t=>norm(t[0]).includes(q)||q.includes(norm(t[0])));
+ if(tp.length) html+=`<h3>مواضيع</h3>`+tp.map(t=>`<button class="result" data-topic="${esc(t[0])}">🗂️ موضوع: ${esc(t[0])} (${t[1].length} شاهداً)</button>`).join("");
+ // دراسات أسفار
+ const bs=books.filter(b=>{const s=STUDY_BOOKS[b.code]||{};return norm(shortName(b)).includes(q)||norm(Object.values(s).join(" ")).includes(q);}).slice(0,8);
+ if(bs.length) html+=`<h3>دراسات خلفية أسفار</h3>`+bs.map(b=>`<button class="result" data-book="${b.code}">📖 دراسة سفر ${esc(shortName(b))} — ${esc((BOOK_INFO[b.code]||[])[2]||"")}</button>`).join("");
+ // ملفات عظات
+ const fs=files.filter(f=>norm(JSON.stringify(f)).includes(q));
+ if(fs.length) html+=`<h3>ملفات عظاتك</h3>`+fs.map(f=>`<button class="result" data-file="${f.id}">✍️ ${esc(f.bookName)} ${f.chapter}: ${f.from}-${f.to} — ${esc(f.titles[f.chosenTitle]||"")}</button>`).join("");
+ // آيات فاندايك
+ let verses=[];
+ for(const b of books){
+  if(verses.length>=60)break;
+  const data=await loadBook(b.code);
+  for(let c=0;c<data.length&&verses.length<60;c++)
+   for(let v=0;v<data[c].length&&verses.length<60;v++)
+    if(norm(data[c][v]).includes(q)) verses.push([b,c+1,v+1,data[c][v]]);
+ }
+ if(verses.length) html+=`<h3>آيات من فاندايك (${verses.length}${verses.length>=60?"+":""})</h3>`+
+  verses.map(([b,c,v,t])=>`<button class="result" data-passage="${b.code}|${c}|${v}|${v}"><span class="verse">${esc(t)}</span><br><span class="gold">(${esc(shortName(b))} ${c}: ${v})</span> — اضغط لدراسة معمقة</button>`).join("");
+ out.innerHTML=html||'<p class="mut">لا نتائج. جرّب كلمة أخرى أو شاهداً مثل: رومية 10: 9</p>';
+ wireStudyLinks(out);
+}
+function wireStudyLinks(root){
+ root.querySelectorAll("[data-book]").forEach(b=>b.onclick=()=>{state.bookStudy=b.dataset.book;state.view="bookStudy";render();window.scrollTo(0,0);});
+ root.querySelectorAll("[data-passage]").forEach(b=>b.onclick=()=>{const[a,c,f,t]=b.dataset.passage.split("|");state.passage={code:a,ch:+c,from:+f,to:+t};state.view="passageStudy";render();window.scrollTo(0,0);});
+ root.querySelectorAll("[data-topic]").forEach(b=>b.onclick=()=>{state.topic=b.dataset.topic;state.view="topics";render();window.scrollTo(0,0);});
+ root.querySelectorAll("[data-file]").forEach(b=>b.onclick=()=>{state.fileId=b.dataset.file;state.tab="structure";state.view="file";render();window.scrollTo(0,0);});
+}
+async function renderBooks(app){
+ await loadBooks();
+ const group=(title,list)=>`<h2>${title}</h2>`+list.map(b=>`<button class="filebtn" data-book="${b.code}">📖 ${esc(shortName(b))} <span class="mut">— ${esc((BOOK_INFO[b.code]||[])[2]||"")}</span></button>`).join("");
+ app.innerHTML=`<button class="back" id="back">→ رجوع</button><h1>خلفيات الأسفار</h1>
+ <p class="mut">دراسة خلفية لكل سفر من 66: سياق ونقاط رئيسية وخط زمني وأماكن ومصادر، بدرجات ثقة معلّمة.</p>
+ <input id="bf" placeholder="صفِّ الأسفار بالاسم أو الموضوع..."><div id="blist">
+ ${group("العهد القديم",books.slice(0,39))}${group("العهد الجديد",books.slice(39))}</div>`;
+ $("#back").onclick=()=>{state.view="study";render();};
+ wireStudyLinks(app);
+ $("#bf").oninput=e=>{const q=norm(e.target.value);
+  app.querySelectorAll("[data-book]").forEach(b=>{b.style.display=!q||norm(b.textContent).includes(q)?"":"none";});};
+}
+function svgMap(places){
+ const pts=places.map((p,i)=>{const x=12+((i*29)%76),y=18+((i*37)%64);
+  return `<circle cx="${x}" cy="${y}" r="3.2" fill="#e0a83c"/><text x="${x}" y="${y-5}" fill="#f3e9d7" font-size="5.5" text-anchor="middle">${esc(p[0])}</text>`;}).join("");
+ return `<svg viewBox="0 0 100 100" style="width:100%;background:#1d2b3a;border:1px solid var(--line);border-radius:14px" role="img" aria-label="خريطة توضيحية">
+ <path d="M8,0 C20,30 14,60 24,100 L0,100 L0,0 Z" fill="#274b63"/>
+ <text x="10" y="52" fill="#8fc3ff" font-size="5" transform="rotate(-90 10 52)">البحر المتوسط</text>
+ <path d="M62,8 C58,34 66,58 60,92" stroke="#8fc3ff" stroke-width="1.6" fill="none"/>
+ <text x="70" y="50" fill="#8fc3ff" font-size="5">نهر الأردن</text>${pts}</svg>
+ <p class="mut">خريطة توضيحية مولّدة داخل التطبيق (مواضع تقريبية للتصور، لا للملاحة).</p>`;
+}
+async function renderBookStudy(app){
+ await loadBooks();
+ const code=state.bookStudy||"ROM",b=bookByCode(code),name=shortName(b),s=STUDY_BOOKS[code]||{};
+ const secs=studySections(code);
+ const rich=code==="ROM"?ROMANS_RICH:null;
+ const words=secs.map(x=>x[1]).join(" ").length;
+ const places=(s.places||"").split("؛").map(x=>x.split(":").map(y=>y.trim())).filter(x=>x[0]);
+ app.innerHTML=`<button class="back" id="back">→ رجوع</button>
+ <div class="hero"><span class="badge">خلفيات الأسفار · ${books.indexOf(b)<39?"العهد القديم":"العهد الجديد"}</span>
+ <h2>${esc(rich?rich.title:"سفر "+name+" — العالم الذي كُتب فيه، وكيف تكلّم الكاتب إليه")}</h2>
+ <p>${esc(rich?rich.intro:`${(BOOK_INFO[code]||[])[0]} يكتب إلى ${(BOOK_INFO[code]||[])[1]}. التاريخ: ${s.date}. مكان الكتابة/المسرح: ${s.place}. الموضوع العام: ${(BOOK_INFO[code]||[])[2]}. هذه الدراسة ترسم ذلك العالم، ثم تسأل: هل استخدم الكاتب هذه الظروف في نصه؟`)}</p>
+ <span class="chip">⏱ قراءة نحو ${Math.max(3,Math.round(words/900))} دقائق</span>
+ <span class="chip">📚 مصادر معتمدة مذكورة</span>${confBadge(s.conf||"راجح عند كثيرين")}</div>
+ ${rich?`<div class="card"><h2>الجواب باختصار</h2><p>${esc(rich.answer)}</p></div>`:""}
+ ${mainPointsHtml(code)}
+ <div class="card toc"><h2>المحتويات</h2>${secs.map((x,i)=>`<div><b>${i+1}</b> ${esc(x[0])}</div>`).join("")}</div>
+ ${secs.map((x,i)=>`<div class="card"><h2>${i+1}. ${esc(x[0])}</h2>${x[1].split("\n").map(p=>`<p>${p}</p>`).join("")}</div>`).join("")}
+ <div class="card"><h2>خريطة الأماكن</h2>${svgMap(places)}
+ ${places.map(p=>`<h3>${esc(p[0])}</h3><p>${esc(p[1]||"")}</p>`).join("")}</div>
+ <button class="primary" id="toSermon">جهّز عظة من هذا السفر</button>
+ <button id="toPassage">ادرس مقطعاً من هذا السفر</button>`;
+ $("#back").onclick=()=>{state.view="books";render();};
+ $("#toSermon").onclick=()=>{state.view="home";render();};
+ $("#toPassage").onclick=()=>{state.passage={code,ch:1,from:1,to:5};state.view="passageStudy";render();window.scrollTo(0,0);};
+}
+async function renderPassagePicker(app){
+ await loadBooks();
+ const p=state.passage||{code:"ROM",ch:10,from:8,to:11};
+ app.innerHTML=`<button class="back" id="back">→ رجوع</button><h1>دراسة آية / مقطع معمقة</h1>
+ <div class="card"><label>السفر</label><select id="pb">${books.map(b=>`<option value="${b.code}">${esc(shortName(b))}</option>`).join("")}</select>
+ <div class="row"><div><label>الإصحاح</label><select id="pc"></select></div>
+ <div><label>من آية</label><input id="pf" type="number" min="1" value="${p.from}"></div>
+ <div><label>إلى آية</label><input id="pt" type="number" min="1" value="${p.to}"></div></div>
+ <div style="margin-top:12px"><button class="primary" id="goP">افتح الدراسة المعمقة</button></div>
+ <div id="pmsg" class="mut"></div></div>`;
+ $("#back").onclick=()=>{state.view="study";render();};
+ const bs=$("#pb"),cs=$("#pc");bs.value=p.code;
+ const fill=()=>{const b=bookByCode(bs.value);cs.innerHTML=Array.from({length:b.chapters},(_,i)=>`<option>${i+1}</option>`).join("");};
+ fill();cs.value=String(p.ch);bs.onchange=fill;
+ $("#goP").onclick=async()=>{const code=bs.value,ch=+cs.value,from=+$("#pf").value,to=+$("#pt").value;
+  const data=await loadBook(code),n=(data[ch-1]||[]).length;
+  if(from<1||to<from||to>n){$("#pmsg").textContent=`تنبيه: إصحاح ${ch} فيه ${n} آية.`;return;}
+  state.passage={code,ch,from,to};state.view="passageStudy";render();window.scrollTo(0,0);};
+}
+async function passageStudyHtml(p){
+ await loadBooks();
+ const b=bookByCode(p.code),name=shortName(b),data=await loadBook(p.code),ch=data[p.ch-1]||[];
+ const vs=ch.slice(p.from-1,p.to),before=ch.slice(Math.max(0,p.from-4),p.from-1),after=ch.slice(p.to,p.to+3);
+ const plain=norm(vs.join(" "));
+ const words=KEY_WORDS.filter(k=>plain.includes(norm(k[0])));
+ const refs=[];const seen=new Set();
+ for(const [k,list] of KEY_REFS) if(plain.includes(norm(k))) for(const [c,cc,v] of list){const id=c+cc+":"+v;if(!seen.has(id)&&!(c===p.code&&cc===p.ch)){seen.add(id);refs.push({code:c,ch:cc,v,note:"مرتبط بموضوع «"+k+"»"});}}
+ let refsHtml="";
+ for(const r of refs.slice(0,8)){const rb=bookByCode(r.code);
+  refsHtml+=`<h3>${esc(rb?shortName(rb):r.code)} ${r.ch}: ${r.v} <span class="mut">(${esc(r.note)})</span></h3>
+  <p class="verse">${esc(await refText(r.code,r.ch,r.v))}</p>
+  <button data-passage="${r.code}|${r.ch}|${r.v}|${r.v}">ادرس هذا الشاهد</button>`;}
+ return `<div class="hero"><span class="badge">دراسة مقطع معمقة</span>
+ <h2>${esc(name)} ${p.ch}: ${p.from}-${p.to}</h2>
+ ${vs.map((v,i)=>`<p class="verse"><b class="gold">${p.from+i}</b> ${esc(v)}</p>`).join("")}
+ <p class="mut">(${esc(name)} ${p.ch}: ${p.from}-${p.to}) — فاندايك حرفياً</p></div>
+ ${mainPointsHtml(p.code)}
+ <div class="card"><h2>السياق القريب</h2>
+ ${before.length?`<h3>ما يسبق النص</h3>${before.map((v,i)=>`<p class="verse"><b class="gold">${p.from-before.length+i}</b> ${esc(v)}</p>`).join("")}`:""}
+ ${after.length?`<h3>ما يلي النص</h3>${after.map((v,i)=>`<p class="verse"><b class="gold">${p.to+1+i}</b> ${esc(v)}</p>`).join("")}`:""}
+ <p>اقرأ الإصحاح كاملاً قبل التطبيق: الفكرة تُفهم من تسلسلها لا من آية مقتطعة.</p></div>
+ ${contextRichHtml(p.code)}
+ <div class="card"><h2>الكلمات باللغات الأصلية</h2>
+ ${words.length?words.map(k=>`<h3 style="color:var(--red)">${esc(k[1])} <span class="mut" dir="ltr">${esc(k[2])}</span></h3>
+ <p><span class="gold">${esc(k[4])} · سترونج ${esc(k[3])} · «${esc(k[0])}»</span></p>
+ <p><b class="gold">الدلالة:</b> ${esc(k[5])}</p><p><b class="gold">مواضع ورود:</b> ${esc(k[6])}</p>`).join("")
+ :"<p>لا كلمة مفتاحية من قاموس التطبيق في هذا المقطع؛ راجع كلماته في قاموس سترونج/BDB/أبوت-سميث قبل بناء نقطة على كلمة.</p>"}
+ <p class="mut">تحليل كلمة كلمة كامل يحتاج نصاً أصلياً موسوماً؛ هنا الكلمات المفتاحية الواردة فعلاً في المقطع بدلالاتها ومواضعها.</p></div>
+ <div class="card"><h2>الشواهد المتقاطعة</h2>${refsHtml||"<p>لا شواهد موضوعية جاهزة لهذا المقطع؛ ابحث بكلماته في البحث الشامل.</p>"}</div>
+ <div class="card"><h2>تفاسير معتمدة — مقارنة</h2>
+ <p class="mut">ملخصات منهج بتصرف مع الاسم والمصدر، لا اقتباسات مختلقة؛ راجع شرح كل مفسر لهذا المقطع تحديداً قبل الوعظ.</p>
+ ${commentaryCompareHtml()}</div>
+ <div class="card"><h2>أسئلة دراسة وتطبيق</h2>
+ <p>1. ما الفكرة الرئيسية في المقطع بجملة واحدة؟</p>
+ <p>2. ماذا يكشف النص عن الله، وماذا يكشف عن الإنسان؟</p>
+ <p>3. كيف تضيء خلفية السفر فهمك لهذه الآيات؟</p>
+ <p>4. ما الوعد أو الوصية أو التحذير الذي يمس حياتك اليوم؟</p>
+ <p>5. ما خطوة طاعة محددة هذا الأسبوع، ومن تشاركه بها؟</p></div>`;
+}
+function commentaryCompareHtml(){
+ const rows=[
+  ["متى هنري","تفسير مختصر (مشاع عام)","تعليم عملي للقلب من النص في سياقه الكتابي","للتطبيق والوعظ الدافئ"],
+  ["جون جيل","شرح الكتاب المقدس (مشاع عام)","لاهوتي مفصّل، كلمات أصلية وتراث يهودي","للتعمق اللاهوتي والدفاعي"],
+  ["ألبرت بارنز","ملاحظات بارنز (مشاع عام)","معاني كلمات وتراكيب ومقارنة شواهد","للتحقق من فهم النص"],
+  ["آدم كلارك","تفسير كلارك (مشاع عام)","لغات أصلية وخلفية تاريخية واسعة","للخلفية واللغات"],
+  ["وليام ماكدونالد","تفسير الكتاب المقدس للمؤمن","عملي مبسط يربط النص بالحياة اليومية","للتطبيق البسيط الواضح"],
+  ["ديفيد كوزيك","Enduring Word","آية بآية بلغة واضحة وخلفية وتطبيق","للدراسة المنظمة السريعة"],
+  ["ناشد حنا","كتابات إنجيلية عربية","تعليم عملي وتطبيق شخصي بلغة عربية قريبة","للقارئ العربي والتلمذة"],
+ ];
+ return `<table class="cmp"><tr><th>المفسر</th><th>المصدر</th><th>منهجه</th><th>يفيدك في</th></tr>
+ ${rows.map(r=>`<tr>${r.map(c=>`<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</table>`;
+}
+async function renderPassageStudy(app){
+ const p=state.passage||{code:"ROM",ch:10,from:8,to:11};
+ app.innerHTML=`<button class="back" id="back">→ رجوع</button>`+await passageStudyHtml(p)+
+ `<button class="primary" id="toSermon">جهّز عظة من هذا المقطع</button>`;
+ $("#back").onclick=()=>{state.view="study";render();};
+ wireStudyLinks(app);
+ $("#toSermon").onclick=async()=>{const f=await generateFile({code:p.code,ch:p.ch,from:p.from,to:p.to,occasion:"بدون مناسبة محددة",focus:""});
+  files.unshift(f);saveFiles();state.fileId=f.id;state.tab="structure";state.view="file";render();window.scrollTo(0,0);};
+}
+async function renderTopics(app){
+ await loadBooks();
+ const sel=state.topic;
+ let body="";
+ if(sel){const t=TOPICS.find(x=>x[0]===sel);
+  if(t){body=`<div class="card"><h2>موضوع: ${esc(t[0])}</h2>`;
+   for(const [c,ch,v] of t[1]){const b=bookByCode(c);
+    body+=`<h3>${esc(b?shortName(b):c)} ${ch}: ${v}</h3><p class="verse">${esc(await refText(c,ch,v))}</p>
+    <button data-passage="${c}|${ch}|${v}|${v}">ادرس هذا الشاهد</button>`;}
+   body+="</div>";}}
+ app.innerHTML=`<button class="back" id="back">→ رجوع</button><h1>فهرس المواضيع الكتابية</h1>
+ <div class="card">${TOPICS.map(t=>`<button data-topic="${esc(t[0])}" class="${sel===t[0]?"on":""}">${esc(t[0])}</button>`).join("")}</div>${body}`;
+ $("#back").onclick=()=>{state.view="study";render();};
+ wireStudyLinks(app);
+}
+async function renderTimeline(app){
+ app.innerHTML=`<button class="back" id="back">→ رجوع</button><h1>الخط الزمني العام</h1>
+ <div class="card"><div class="tl">${TIMELINE.map(t=>`<div><b>${esc(t[0])}</b><br>${esc(t[1])}<br><span class="mut">${esc(t[2])}</span></div>`).join("")}</div></div>`;
+ $("#back").onclick=()=>{state.view="study";render();};
+}
+async function renderPlaces(app){
+ await loadBooks();
+ const pts=PLACES.map(p=>`<circle cx="${p[2]}" cy="${100-p[3]}" r="2.4" fill="#e0a83c"/><text x="${p[2]}" y="${96-p[3]}" fill="#f3e9d7" font-size="4.6" text-anchor="middle">${esc(p[0])}</text>`).join("");
+ let cards="";
+ for(const p of PLACES){cards+=`<div class="card"><h2>📍 ${esc(p[0])}</h2><p>${esc(p[1])}</p>`;
+  for(const [c,ch,v] of p[4]){const b=bookByCode(c);
+   cards+=`<p class="verse">${esc(await refText(c,ch,v))} <span class="gold">(${esc(b?shortName(b):c)} ${ch}: ${v})</span></p>
+   <button data-passage="${c}|${ch}|${v}|${v}">ادرس الشاهد</button>`;}
+  cards+="</div>";}
+ app.innerHTML=`<button class="back" id="back">→ رجوع</button><h1>الأماكن الكتابية</h1>
+ <div class="card"><svg viewBox="0 0 100 100" style="width:100%;background:#1d2b3a;border:1px solid var(--line);border-radius:14px" role="img" aria-label="خريطة أماكن توضيحية">
+ <path d="M0,0 L30,0 C22,30 26,65 16,100 L0,100 Z" fill="#274b63"/>
+ <text x="12" y="55" fill="#8fc3ff" font-size="5" transform="rotate(-90 12 55)">البحر المتوسط</text>${pts}</svg>
+ <p class="mut">خريطة توضيحية مولّدة داخل التطبيق بمواضع نسبية تقريبية، لا صور خارجية.</p></div>${cards}`;
+ $("#back").onclick=()=>{state.view="study";render();};
+ wireStudyLinks(app);
+}
+
 if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
 render();
