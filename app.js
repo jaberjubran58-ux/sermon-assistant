@@ -71,6 +71,7 @@ async function renderHome(app){
   <label style="display:inline-block"><button id="importBtn" type="button">استيراد JSON</button></label>
   <input id="importFile" type="file" accept=".json,application/json" style="display:none">
  </div>
+ ${offlineCardHtml()}
  <div class="card">
   <h3>توليد أعمق بمفتاح ذكاء اصطناعي (اختياري)</h3>
   <p class="mut">التطبيق يعمل كاملاً بلا مفتاح بقوالب ذكية من النص نفسه. إن أردت توليداً أعمق، ضع مفتاحك الخاص هنا؛ يُحفظ على هاتفك فقط ولا يغادره إلا إلى مزوّد الخدمة الذي تختاره. لا ترسل مفتاحك لأحد في المحادثات.</p>
@@ -80,7 +81,7 @@ async function renderHome(app){
   <button id="aiSave">حفظ على هاتفي</button> <button id="aiClear" class="danger">حذف المفتاح</button>
   <div id="aiMsg" class="mut"></div>
  </div>`;
- wireNav();
+ wireNav(); wireOffline();
  const fs0=+localStorage.getItem("sermon-font")||19;if(document.body)document.body.style.fontSize=fs0+"px";
  $("#fontUp").onclick=()=>{const n=Math.min(26,(+localStorage.getItem("sermon-font")||19)+1);localStorage.setItem("sermon-font",n);if(document.body)document.body.style.fontSize=n+"px";};
  $("#fontDown").onclick=()=>{const n=Math.max(16,(+localStorage.getItem("sermon-font")||19)-1);localStorage.setItem("sermon-font",n);if(document.body)document.body.style.fontSize=n+"px";};
@@ -416,9 +417,10 @@ async function renderStudy(app){
  <button class="filebtn" data-go="timeline">⏳ الخط الزمني العام</button>
  <button class="filebtn" data-go="places">🗺️ الأماكن الكتابية</button>
  <button class="filebtn" data-go="lexicon">🔤 قاموس اللغات الأصلية — بحث بسترونج</button></div>
+ ${offlineCardHtml()}
  <div class="card"><h2>دراسة مميزة</h2>
  <button class="filebtn" id="romansStudy">رسالة بولس الرسول إلى أهل رومية — العالم الذي كُتبت فيه، وكيف تكلّم بولس إليه</button></div>`;
- wireNav();
+ wireNav(); wireOffline();
  $("#romansStudy").onclick=()=>{state.bookStudy="ROM";state.view="bookStudy";render();window.scrollTo(0,0);};
  document.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>{state.view=b.dataset.go;render();window.scrollTo(0,0);});
  $("#doSearch").onclick=()=>doSearch($("#q").value);
@@ -823,6 +825,127 @@ async function fullFileText(f){
  return [structureText(f),"","النص (فاندايك):",vs.map((v,i)=>(f.from+i)+" "+v).join("\n"),"",
   "اللغات الأصلية ("+words.length+" كلمة):",words.map(wordCardText).join("\n\n"),"",
   "ملاحظاتي:",f.notes||""].join("\n");
+}
+
+// ---------- التحميل دون إنترنت: جزئي دون صور / كامل مع الصور ----------
+const OFFLINE_VERSION=7, OFFLINE_DATA_CACHE="sermon-offline-data", OFFLINE_IMG_CACHE="sermon-offline-images";
+const OFFLINE_PARTIAL_MB="نحو 9.6 ميغابايت على الهاتف (نحو 2 ميغابايت تحميلاً مضغوطاً)";
+const OFFLINE_FULL_MB="نحو 14.9 ميغابايت على الهاتف (البيانات + 54 صورة أثرية بنحو 5 ميغابايت)";
+function offlineCardHtml(){
+ return `<div class="card" id="offlineCard"><h2>⬇️ التحميل دون إنترنت</h2>
+ <p class="mut">حمّل بيانات التطبيق على هاتفك لتستخدمه كاملاً بلا إنترنت: النص فاندايك كله (66 سفراً)، دراسات الخلفيات، القاموس، الشواهد والمواضيع. ملفات عظاتك وملاحظاتك محفوظة على هاتفك أصلاً ولا يمسّها التحميل ولا الحذف.</p>
+ <p id="offlineStatus"><b class="gold">الحالة:</b> جارٍ الفحص…</p>
+ <p class="mut">التحميل الجزئي (دون صور): ${OFFLINE_PARTIAL_MB}.<br>التحميل الكامل (مع الصور): ${OFFLINE_FULL_MB}.</p>
+ <div>
+  <button class="primary" id="dlPartial">تحميل جزئي دون صور</button>
+  <button class="primary" id="dlFull">تحميل كامل مع الصور</button>
+ </div>
+ <div id="offlineProgress" style="display:none;margin:12px 0">
+  <div style="background:var(--card2);border:1px solid var(--line);border-radius:999px;height:22px;overflow:hidden"><div id="offlineBar" style="background:var(--gold);height:100%;width:0%;transition:width .2s"></div></div>
+  <p class="mut" id="offlineProgressText"></p>
+ </div>
+ <p id="offlineMsg"></p>
+ <div>
+  <button id="dlUpdate" style="display:none">🔄 تحديث البيانات المحمّلة</button>
+  <button id="dlDelete" class="danger">حذف البيانات المحمّلة</button>
+ </div></div>`;
+}
+function offlineCoreFiles(){
+ const base=["./","index.html","app.js","data.js","study.js","lexicon.js","extra.js","manifest.webmanifest","icon-192.png","icon-512.png","bible/books.json"];
+ return base.concat((books||[]).map(b=>"bible/"+b.code+".json"));
+}
+function offlineImageUrls(){
+ const urls=new Set();
+ const add=deep=>{((deep&&deep.images)||[]).forEach(im=>{const u=im.src||im.url;if(u)urls.add(u);});};
+ if(typeof STUDY_DEEP!=="undefined")Object.values(STUDY_DEEP).forEach(add);
+ if(typeof ROMANS_RICH!=="undefined")add(ROMANS_RICH);
+ return [...urls];
+}
+async function offlineMeta(){
+ try{const c=await caches.open(OFFLINE_DATA_CACHE);const r=await c.match("offline-meta.json");if(r)return await r.json();}catch(e){}
+ return null;
+}
+async function offlineStatus(){
+ await loadBooks();
+ const core=offlineCoreFiles(),imgs=offlineImageUrls();
+ let coreHave=0,imgHave=0;
+ if("caches" in window){
+  const dc=await caches.open(OFFLINE_DATA_CACHE),ic=await caches.open(OFFLINE_IMG_CACHE);
+  for(const f of core){if(await dc.match(f))coreHave++;}
+  for(const u of imgs){if(await ic.match(u))imgHave++;}
+ }
+ const meta=await offlineMeta();
+ const partialDone=coreHave>=core.length, fullDone=partialDone&&imgHave>=imgs.length;
+ return {core,imgs,coreHave,imgHave,meta,partialDone,fullDone,
+  mode:fullDone?"full":partialDone?"partial":"none",
+  outdated:!!(meta&&meta.version!==OFFLINE_VERSION)};
+}
+async function refreshOfflineStatus(){
+ const el=$("#offlineStatus"); if(!el)return;
+ if(!("caches" in window)){el.innerHTML='<b class="gold">الحالة:</b> هذا المتصفح لا يدعم التخزين دون إنترنت؛ افتح التطبيق من Chrome.';return;}
+ try{
+  const st=await offlineStatus();
+  let txt=st.mode==="full"?`محمّل كاملاً مع الصور ✅ (${st.coreHave}/${st.core.length} ملف بيانات، ${st.imgHave}/${st.imgs.length} صورة)`
+   :st.mode==="partial"?`محمّل جزئياً دون صور ✅ (${st.coreHave}/${st.core.length} ملف بيانات، الصور ${st.imgHave}/${st.imgs.length})`
+   :`غير محمّل بعد (${st.coreHave}/${st.core.length} ملف بيانات، الصور ${st.imgHave}/${st.imgs.length})`;
+  if(st.meta&&st.meta.date)txt+=` — آخر تحميل: ${new Date(st.meta.date).toLocaleString("ar")}`;
+  if(st.outdated)txt+=` — صدرت نسخة جديدة من البيانات، اضغط «تحديث البيانات المحمّلة».`;
+  el.innerHTML=`<b class="gold">الحالة:</b> ${esc(txt)}`;
+  const up=$("#dlUpdate"); if(up)up.style.display=(st.mode!=="none")?"":"none";
+ }catch(e){el.innerHTML='<b class="gold">الحالة:</b> تعذّر الفحص: '+esc(e.message);}
+}
+async function downloadOffline(mode){
+ const msg=$("#offlineMsg"),prog=$("#offlineProgress"),bar=$("#offlineBar"),ptext=$("#offlineProgressText");
+ const btns=[$("#dlPartial"),$("#dlFull"),$("#dlUpdate"),$("#dlDelete")].filter(Boolean);
+ if(!("caches" in window)){msg.textContent="هذا المتصفح لا يدعم التخزين دون إنترنت؛ افتح التطبيق من Chrome.";return;}
+ await loadBooks();
+ const core=offlineCoreFiles(),imgs=mode==="full"?offlineImageUrls():[];
+ const jobs=core.map(u=>({u,cache:OFFLINE_DATA_CACHE})).concat(imgs.map(u=>({u,cache:OFFLINE_IMG_CACHE})));
+ let done=0,bytes=0;const failed=[];
+ btns.forEach(b=>b.disabled=true); prog.style.display=""; msg.textContent="";
+ const tick=()=>{const pct=Math.round(done/jobs.length*100);bar.style.width=pct+"%";
+  ptext.textContent=`جارٍ التحميل… ${done} من ${jobs.length} ملفاً (${pct}٪) — ${(bytes/1048576).toFixed(1)} ميغابايت حتى الآن`;};
+ tick();
+ let idx=0;
+ async function worker(){
+  while(idx<jobs.length){
+   const job=jobs[idx++];
+   try{
+    let r;
+    try{r=await fetch(job.u,{cache:"reload"});}catch(e){r=await fetch(job.u,{mode:"no-cors",cache:"reload"});}
+    if(r.type!=="opaque"&&!r.ok)throw new Error("HTTP "+r.status);
+    const size=+(r.headers.get("content-length")||0);
+    const c=await caches.open(job.cache); await c.put(job.u,r.clone());
+    bytes+=size||(r.type==="opaque"?0:(await r.blob()).size);
+   }catch(e){failed.push(job.u);}
+   done++; tick();
+  }
+ }
+ await Promise.all([worker(),worker(),worker(),worker()]);
+ const meta={version:OFFLINE_VERSION,mode,date:new Date().toISOString(),core:core.length,images:imgs.length,failed:failed.length,bytes};
+ try{const c=await caches.open(OFFLINE_DATA_CACHE);
+  await c.put("offline-meta.json",new Response(JSON.stringify(meta),{headers:{"Content-Type":"application/json"}}));}catch(e){}
+ if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+ btns.forEach(b=>b.disabled=false);
+ const okCount=jobs.length-failed.length;
+ msg.innerHTML=failed.length
+  ?`<b class="gold">اكتمل التحميل جزئياً:</b> نجح ${okCount} من ${jobs.length} ملفاً (${(bytes/1048576).toFixed(1)} ميغابايت)، وفشل ${failed.length}: ${esc(failed.slice(0,5).join("، "))}${failed.length>5?"…":""}. تأكد من الإنترنت وأعد التحميل ليكمل الناقص.`
+  :`<b class="gold">تم التحميل بنجاح ✅</b> ${mode==="full"?"الكامل مع الصور":"الجزئي دون صور"}: ${okCount} ملفاً، ${(bytes/1048576).toFixed(1)} ميغابايت. التطبيق الآن يعمل دون إنترنت${mode==="full"?" والصور تظهر أيضاً":" عدا الصور الأثرية"}.`;
+ toast(failed.length?"اكتمل التحميل مع فشل بعض الملفات":"تم التحميل دون إنترنت ✅");
+ refreshOfflineStatus();
+}
+function wireOffline(){
+ if(!$("#offlineCard"))return;
+ refreshOfflineStatus();
+ $("#dlPartial").onclick=()=>downloadOffline("partial");
+ $("#dlFull").onclick=()=>downloadOffline("full");
+ $("#dlUpdate").onclick=async()=>{const st=await offlineStatus();downloadOffline(st.mode==="full"?"full":"partial");};
+ $("#dlDelete").onclick=async()=>{
+  if(!confirm("حذف البيانات المحمّلة دون إنترنت؟ ملفات عظاتك وملاحظاتك لن تُمس."))return;
+  await caches.delete(OFFLINE_DATA_CACHE); await caches.delete(OFFLINE_IMG_CACHE);
+  $("#offlineMsg").textContent="حُذفت البيانات المحمّلة. ملفات عظاتك وملاحظاتك باقية كما هي.";
+  refreshOfflineStatus();
+ };
 }
 
 if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
