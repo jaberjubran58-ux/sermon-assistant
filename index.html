@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#17110b">
+<title>مساعد بناء العظات</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{--bg:#17110b;--card:#241a10;--card2:#2e2113;--line:#4a3820;--txt:#f3e9d7;--mut:#c9b48f;--gold:#e0a83c;--red:#ff7a6b;--blue:#8fc3ff;--green:#7ee2a0}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif;font-size:19px;line-height:1.75}
+main{max-width:760px;margin:0 auto;padding:16px 14px 60px}
+h1{font-size:30px;color:var(--gold);margin:8px 0}h2{color:var(--red);font-size:24px;margin:18px 0 8px}h3{color:var(--green);margin:14px 0 6px}
+.verse{color:var(--blue);font-size:21px;line-height:2}
+.gold{color:var(--gold);font-weight:700}.mut{color:var(--mut);font-size:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin:14px 0}
+label{display:block;margin:12px 0 4px;color:var(--mut);font-size:16px}
+select,input,textarea{width:100%;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--card2);color:var(--txt);font-size:19px;font-family:inherit}
+.row{display:flex;gap:10px}.row>*{flex:1}
+button{cursor:pointer;border:1px solid var(--line);background:var(--card2);color:var(--txt);border-radius:999px;padding:11px 18px;font-size:18px;font-family:inherit;margin:4px 2px}
+button.primary{background:var(--gold);color:#241a05;font-weight:800;border-color:var(--gold)}
+button.on{background:var(--gold);color:#241a05;font-weight:800}
+button.danger{color:#ffb3a7}
+.back{font-size:18px}
+.filebtn{display:block;width:100%;text-align:right;border-radius:16px;padding:16px;margin:10px 0;background:var(--card);font-size:19px}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.opt{display:flex;gap:10px;align-items:flex-start;background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:12px;margin:8px 0;cursor:pointer}
+.opt .dot{flex:0 0 24px;height:24px;border-radius:50%;border:2px solid var(--mut);margin-top:6px}
+.opt.sel .dot{background:var(--gold);border-color:var(--gold)}
+.title-big{color:var(--red);font-size:30px;font-weight:800;text-align:center;line-height:1.6}
+.axis-title{color:var(--green);font-size:23px;font-weight:800}
+.axis-title .gold{text-decoration:underline}
+.tl{border-right:3px solid var(--gold);padding-right:18px;margin:10px 6px}
+.tl div{margin:14px 0;position:relative}
+.tl div::before{content:"";position:absolute;right:-26px;top:12px;width:13px;height:13px;border-radius:50%;background:var(--gold)}
+.tl b{color:var(--green)}
+.toast{position:fixed;bottom:22px;right:50%;transform:translateX(50%);background:var(--gold);color:#241a05;padding:10px 22px;border-radius:999px;font-weight:800;display:none;z-index:9}
+small.src{color:var(--mut)}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<div class="toast" id="toast"></div>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
