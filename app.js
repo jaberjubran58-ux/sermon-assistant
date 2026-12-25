@@ -329,9 +329,10 @@ function mainNav(active){
 function wireNav(){
  document.querySelectorAll("[data-nav]").forEach(b=>b.onclick=()=>{state.view=b.dataset.nav;render();window.scrollTo(0,0);});
 }
+function deepStudy(code){return (typeof STUDY_DEEP!=="undefined"&&STUDY_DEEP[code])||(code==="ROM"?ROMANS_RICH:null);}
 function studySections(code){
  const b=bookByCode(code),name=shortName(b),info=BOOK_INFO[code]||[],s=STUDY_BOOKS[code]||{};
- if(code==="ROM") return ROMANS_RICH.sections;
+ const deep=deepStudy(code); if(deep&&deep.sections) return deep.sections;
  return [
   ["المقدمة والإطار العام",`الكاتب: ${info[0]} ${confBadge(s.conf||"راجح عند كثيرين")}. التاريخ: ${s.date}. مكان الكتابة/المسرح: ${s.place}. المخاطَبون: ${info[1]}. الغرض والموضوع العام: ${info[2]}. المسرح الجغرافي: ${info[3]}.`],
   ["الخلفية السياسية",s.pol],["الخلفية الاجتماعية",s.soc],["الخلفية الدينية",s.rel],
@@ -344,7 +345,7 @@ function studySections(code){
  ];
 }
 function mainPoints(code){
- if(code==="ROM") return ROMANS_RICH.mainPoints;
+ const deep=deepStudy(code); if(deep&&deep.mainPoints) return deep.mainPoints;
  const info=BOOK_INFO[code]||[],s=STUDY_BOOKS[code]||{};
  const texts=(s.texts||"").split("؛").map(x=>x.trim()).filter(Boolean);
  return [
@@ -358,10 +359,19 @@ function mainPointsHtml(code){
  ${mainPoints(code).map((p,i)=>`<h3 class="axis-title">${i+1}. ${esc(p[0])} <span class="verse" style="font-size:17px">${esc(p[1])}</span></h3>
  <p>${esc(p[2])}</p><p><b class="gold">التطبيق:</b> ${esc(p[3])}</p>`).join("")}</div>`;
 }
+function bodyHtml(body){return String(body||"").split("\n").map(x=>x.trim()).filter(Boolean).map(x=>{
+ if(x.startsWith("####"))return `<div class="card" style="background:var(--card2);margin:10px 0"><h3 style="margin-top:0">${esc(x.replace(/^####\s*/,""))}</h3></div>`;
+ if(x.startsWith("###"))return `<h3>${esc(x.replace(/^###\s*/,""))}</h3>`;
+ if(/^(من أين أخذها|ماذا فعل بها|كيف استخدمها)/.test(x))return `<p><b class="gold">${esc(x)}</b></p>`;
+ if(x.startsWith(">"))return `<blockquote class="verse" style="border-right:4px solid var(--gold);margin:10px 0;padding:6px 14px;background:var(--card2);border-radius:10px">${esc(x.replace(/^>\s*/,""))}</blockquote>`;
+ return `<p>${esc(x)}</p>`;}).join("");}
+function imagesHtml(deep){if(!deep||!deep.images||!deep.images.length)return "";
+ return deep.images.map(im=>`<figure style="margin:12px 0"><img src="${esc(im.src)}" alt="${esc(im.caption||"")}" loading="lazy" style="width:100%;border-radius:14px;border:1px solid var(--line)">
+ <figcaption class="mut">${esc(im.caption||"")} — <a href="${esc(im.href||"#")}" target="_blank" rel="noopener" style="color:var(--gold)">${esc(im.credit||"ويكيميديا كومنز")}</a></figcaption></figure>`).join("");}
 function contextRichHtml(code){
  const secs=studySections(code);
  return `<div class="card"><h2>السياق والخلفية</h2>
- ${secs.slice(0,8).map(([t,body])=>`<h3>${esc(t)}</h3>${body.split("\n").map(x=>`<p>${x}</p>`).join("")}`).join("")}</div>`;
+ ${secs.slice(0,8).map(([t,body])=>`<h3>${esc(t)}</h3>${bodyHtml(body)}`).join("")}</div>`;
 }
 async function renderStudy(app){
  await loadBooks();
@@ -400,7 +410,7 @@ async function doSearch(raw){
  const tp=TOPICS.filter(t=>norm(t[0]).includes(q)||q.includes(norm(t[0])));
  if(tp.length) html+=`<h3>مواضيع</h3>`+tp.map(t=>`<button class="result" data-topic="${esc(t[0])}">🗂️ موضوع: ${esc(t[0])} (${t[1].length} شاهداً)</button>`).join("");
  // دراسات أسفار
- const bs=books.filter(b=>{const s=STUDY_BOOKS[b.code]||{};return norm(shortName(b)).includes(q)||norm(Object.values(s).join(" ")).includes(q);}).slice(0,8);
+ const bs=books.filter(b=>{const s=STUDY_BOOKS[b.code]||{};const d=deepStudy(b.code)||{};return norm(shortName(b)).includes(q)||norm(Object.values(s).join(" ")+" "+JSON.stringify(d)).includes(q);}).slice(0,8);
  if(bs.length) html+=`<h3>دراسات خلفية أسفار</h3>`+bs.map(b=>`<button class="result" data-book="${b.code}">📖 دراسة سفر ${esc(shortName(b))} — ${esc((BOOK_INFO[b.code]||[])[2]||"")}</button>`).join("");
  // ملفات عظات
  const fs=files.filter(f=>norm(JSON.stringify(f)).includes(q));
@@ -451,7 +461,7 @@ async function renderBookStudy(app){
  await loadBooks();
  const code=state.bookStudy||"ROM",b=bookByCode(code),name=shortName(b),s=STUDY_BOOKS[code]||{};
  const secs=studySections(code);
- const rich=code==="ROM"?ROMANS_RICH:null;
+ const rich=deepStudy(code);
  const words=secs.map(x=>x[1]).join(" ").length;
  const places=(s.places||"").split("؛").map(x=>x.split(":").map(y=>y.trim())).filter(x=>x[0]);
  app.innerHTML=`<button class="back" id="back">→ رجوع</button>
@@ -463,7 +473,7 @@ async function renderBookStudy(app){
  ${rich?`<div class="card"><h2>الجواب باختصار</h2><p>${esc(rich.answer)}</p></div>`:""}
  ${mainPointsHtml(code)}
  <div class="card toc"><h2>المحتويات</h2>${secs.map((x,i)=>`<div><b>${i+1}</b> ${esc(x[0])}</div>`).join("")}</div>
- ${secs.map((x,i)=>`<div class="card"><h2>${i+1}. ${esc(x[0])}</h2>${x[1].split("\n").map(p=>`<p>${p}</p>`).join("")}</div>`).join("")}
+ ${secs.map((x,i)=>`<div class="card"><h2>${i+1}. ${esc(x[0])}</h2>${bodyHtml(x[1])}${i===4?imagesHtml(rich):""}</div>`).join("")}
  <div class="card"><h2>خريطة الأماكن</h2>${svgMap(places)}
  ${places.map(p=>`<h3>${esc(p[0])}</h3><p>${esc(p[1]||"")}</p>`).join("")}</div>
  <button class="primary" id="toSermon">جهّز عظة من هذا السفر</button>
