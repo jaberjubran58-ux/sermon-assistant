@@ -215,7 +215,7 @@ async function generateLocal(s){
  vs.forEach((v,i)=>groups[Math.min(2,Math.floor(i*3/n))].push(s.from+i));
  const kw=KEY_WORDS.filter(k=>plain.includes(k[0]));
  const kwName=kw.length?kw[0][0]:"كلمة الله";
- const axisTitles=[`كلمةٌ تُسمَعُ فتُحيي القلوب`,`حقٌّ يُقبَلُ فيُغيّرُ الدروب`,`وعدٌ يُصدَّقُ فيُبدّدُ الكروب`];
+ const axisTitles=[`كلمةٌ تُحيي القلوب`,`حقٌّ يُغيّرُ الدروب`,`وعدٌ يُبدّدُ الكروب`];
  const axes=groups.map((g,i)=>{
   const gv=g.length?g:[s.from];
   return {title:axisTitles[i],ref:`${name} ${s.ch}: ${gv[0]}${gv.length>1?"-"+gv[gv.length-1]:""}`,
@@ -226,7 +226,7 @@ async function generateLocal(s){
  if(!refs.length) refs.push({code:"PSA",ch:119,v:105,note:"كلمة الله سراج للرجل ونور للسبيل."});
  return {id:"f"+Date.now(),book:s.code,bookName:name,chapter:s.ch,from:s.from,to:s.to,
   occasion:s.occasion,focus:s.focus,
-  titles:[`«${kwName}ٌ يوقظُ القلبَ والوجدان، وحقٌّ يهدي إلى الإيمان»`,`«كلمةُ اللهِ نورٌ للسبيل، ووعدُهُ ثابتٌ لا يميل»`,`«حقٌّ يُسمَعُ فيُحيي الإنسان، ووعدٌ يُصدَّقُ فيمنحُ الأمان»`],
+  titles:[`«${kwName}ٌ يوقظُ القلبَ والوجدان»`,`«كلمةُ اللهِ نورُ السبيل»`,`«حقٌّ يُحيي ووعدٌ يُطمئن»`],
   chosenTitle:0,
   intros:[
    `أوقات منفتّش عن جواب بعيد، وهو قريب منا بكلمة الله المفتوحة قدامنا. نصنا اليوم من ${name} بيحكي عن ${kwName}، وبيسأل كل واحد فينا: شو رح تعمل بهالكلمة اللي سمعتها؟`,
