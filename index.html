@@ -49,13 +49,19 @@ small.src{color:var(--mut)}
 .result{display:block;width:100%;text-align:right;border-radius:14px;padding:12px 14px;margin:8px 0;background:var(--card);font-size:18px;line-height:1.7}
 table.cmp{width:100%;border-collapse:collapse;font-size:17px}table.cmp td,table.cmp th{border:1px solid var(--line);padding:8px;vertical-align:top;text-align:right}
 .fontbar{text-align:left}.fontbar button{padding:4px 14px;font-size:16px}
+details.wordcard{background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:10px 0}
+details.wordcard summary{cursor:pointer;line-height:1.9}
+#toTop{position:fixed;bottom:18px;left:18px;z-index:9;width:52px;height:52px;border-radius:50%;font-size:22px;padding:0}
 </style>
 </head>
 <body>
 <main id="app"></main>
 <div class="toast" id="toast"></div>
+<button id="toTop" aria-label="العودة إلى الأعلى" onclick="window.scrollTo({top:0,behavior:'smooth'})">↑</button>
 <script src="data.js"></script>
 <script src="study.js"></script>
+<script src="lexicon.js"></script>
+<script src="extra.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
