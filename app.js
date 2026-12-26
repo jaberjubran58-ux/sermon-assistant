@@ -421,7 +421,7 @@ async function renderStudy(app){
  <div class="card"><h2>بحث شامل</h2>
  <input id="q" placeholder="ابحث بكلمة أو موضوع أو شاهد: إيمان، رومية 10، محبة الله...">
  <div style="margin-top:10px"><button class="primary" id="doSearch">ابحث</button></div>
- <div id="searchOut"></div></div>
+ <p class="mut">تفتح النتائج في شاشة مستقلة مع زر رجوع.</p></div>
  <div class="card"><h2>أقسام الدراسة</h2>
  <button class="filebtn" data-go="books">📖 خلفيات الأسفار — دراسة لكل سفر من 66</button>
  <button class="filebtn" data-go="passage">🔍 دراسة آية / مقطع معمقة</button>
@@ -479,7 +479,7 @@ async function doSearch(raw){
 function wireStudyLinks(root){
  root.querySelectorAll("[data-book]").forEach(b=>b.onclick=()=>{state.bookStudy=b.dataset.book;state.view="bookStudy";render();window.scrollTo(0,0);});
  root.querySelectorAll("[data-passage]").forEach(b=>b.onclick=()=>{const[a,c,f,t]=b.dataset.passage.split("|");state.passage={code:a,ch:+c,from:+f,to:+t};state.view="passageStudy";render();window.scrollTo(0,0);});
- root.querySelectorAll("[data-topic]").forEach(b=>b.onclick=()=>{state.topic=b.dataset.topic;state.view="topics";render();window.scrollTo(0,0);});
+ root.querySelectorAll("[data-topic]").forEach(b=>b.onclick=()=>{state.topic=b.dataset.topic;state.naveTopic=null;state.view="topics";render();window.scrollTo(0,0);});
  root.querySelectorAll("[data-file]").forEach(b=>b.onclick=()=>{state.fileId=b.dataset.file;state.tab="structure";state.view="file";render();window.scrollTo(0,0);});
  root.querySelectorAll("[data-lex]").forEach(b=>b.onclick=()=>{state.view="lexicon";render().then(()=>{const i=$("#lexSearchQ");if(i){i.value=b.dataset.lex;$("#lexSearchGo").click();}});window.scrollTo(0,0);});
  root.querySelectorAll("[data-go2]").forEach(b=>b.onclick=()=>{state.view=b.dataset.go2;render();window.scrollTo(0,0);});
@@ -787,13 +787,17 @@ async function renderLexicon(app){
  <div class="card"><label>ابحث بالكلمة الأصلية أو نطقها أو العربية أو رقم سترونج</label>
  <input id="lexSearchQ" placeholder="مثال: חֶסֶד أو hesed أو H2617 أو رحمة">
  <div style="margin-top:10px"><button class="primary" id="lexSearchGo">ابحث في القاموس</button></div>
- <div id="lexSearchOut"></div></div>`;
+ <p class="mut">تفتح النتائج في شاشة مستقلة مع زر رجوع.</p></div>`;
  $("#back").onclick=()=>{state.view="study";render();};
- const go=()=>{
-  const words=lexSearch($("#lexSearchQ").value);
-  $("#lexSearchOut").innerHTML=words.length?`<p class="mut">${words.length} نتيجة</p>`+words.map((w,i)=>wordCardHtml(w,i,i<1)).join("")
+ const go=async()=>{
+  const q=$("#lexSearchQ").value,words=lexSearch(q);
+  const html=words.length?`<p class="mut">${words.length} نتيجة — افتح أي كلمة لشاشتها المستقلة</p>`+words.map((w,i)=>wordCardHtml(w,i,false)).join("")
    :"<p>لا نتيجة. جرّب رقم سترونج مثل G4102 أو H2617، أو كلمة عربية مثل: إيمان، رحمة، عهد.</p>";
-  _wordCards=words;wireOriginal(app);};
+  _wordCards=words;
+  if(typeof openScreen==="function")await openScreen("نتائج قاموس اللغات الأصلية",
+   `<div class="card"><h2>نتائج «${esc(q)}»</h2>${html}</div>`,
+   root=>wireOriginal(root),{key:"lexicon:"+q});
+ };
  $("#lexSearchGo").onclick=go;
  $("#lexSearchQ").onkeydown=e=>{if(e.key==="Enter")go();};
 }

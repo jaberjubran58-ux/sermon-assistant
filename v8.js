@@ -133,11 +133,11 @@ tabStructure=async function(f){
  <div style="margin-top:10px">
  <button id="restoreOrig">↩️ استعادة النص الأصلي</button>
  <button id="coherenceBtn">🔎 فحص ترابط العظة</button>
- </div><div id="coherenceOut"></div></div>
+ </div></div>
  <div class="card"><h2>🎵 اقتراحات أخرى بالسجع</h2>
  <p class="mut">دفعات جديدة كل مرة، ملتزمة بقاعدتك: عنوان 3-5 كلمات، محور 3 كلمات، نفس الوزن ونفس القافية، وكلمة القافية بالذهبي. اضغط أي اقتراح ليثبت في هيكلك.</p>
  <button class="primary" id="moreSugg">اقتراحات أخرى</button>
- <div id="suggOut"></div></div>
+ <p class="mut">تفتح الاقتراحات في شاشة مستقلة مع زر رجوع.</p></div>
  <div class="card"><h2>📤 تنزيل ومشاركة وطباعة</h2>
  <button class="primary" id="dlWord">تنزيل Word بتنسيقي</button>
  <button id="printPdf">طباعة / حفظ PDF</button>
@@ -485,7 +485,7 @@ renderPlaces=async function(app){
  <text x="8" y="50" fill="#8fc3ff" font-size="4" transform="rotate(-90 8 50)">البحر المتوسط غرباً</text>
  <g id="mapG">${pts}</g></svg></div>
  <p class="mut">مواضع بإحداثيات تقريبية حقيقية (${withC.length} مكاناً) للتصور الوعظي والمسافات التقريبية، لا للملاحة.</p>
- <div id="placeDetail"><p class="mut">اختر مكاناً من الخريطة أو القائمة.</p></div></div>
+ <p class="mut">اختر مكاناً من الخريطة أو القائمة فيفتح في شاشة مستقلة.</p></div>
  <div class="card"><h2>كل الأماكن</h2>
  ${places.map(p=>`<button data-placebtn="${esc(p[0])}">${esc(p[0])}</button>`).join("")}</div>`;
  $("#back").onclick=()=>{state.view="study";render();};
@@ -493,6 +493,8 @@ renderPlaces=async function(app){
   `translate(${50-50*_mapZoom} ${50-50*_mapZoom}) scale(${_mapZoom})`);};
  $("#zoomIn").onclick=()=>{_mapZoom=Math.min(4,_mapZoom*1.4);applyZoom();};
  $("#zoomOut").onclick=()=>{_mapZoom=Math.max(1,_mapZoom/1.4);applyZoom();};
+ applyZoom();
+ if(_mapSel)app.querySelectorAll(".pt").forEach(g=>g.classList.toggle("sel",g.dataset.place===_mapSel));
  async function showPlace(name){
   const p=places.find(x=>x[0]===name);if(!p)return;
   const c=coords[name],jer=coords["أورشليم"];
@@ -507,12 +509,12 @@ renderPlaces=async function(app){
    refs+=`<p class="verse">${esc(await refText(code,ch,v))} <span class="gold">(${esc(b?shortName(b):code)} ${ch}: ${v})</span></p>
    <button data-passage="${code}|${ch}|${v}|${v}">ادرس الشاهد</button>
    <button data-sermonref="${code}|${ch}|${v}|${v}">جهّز عظة من الشاهد</button>`;}
-  $("#placeDetail").innerHTML=`<h2>📍 ${esc(p[0])}</h2><p>${esc(p[1])}</p>${dist}${refs}`;
-  wireStudyLinks(app);wireSermonRef(app);
+  const detailHtml=`<div class="card"><h2>📍 ${esc(p[0])}</h2><p>${esc(p[1])}</p>${dist}${refs}</div>`;
+  if(typeof openScreen==="function")await openScreen("مكان كتابي: "+p[0],detailHtml,
+   root=>{wireStudyLinks(root);wireSermonRef(root);},{key:"place:"+p[0]});
  }
  app.querySelectorAll("[data-place]").forEach(g=>g.onclick=()=>showPlace(g.dataset.place));
- app.querySelectorAll("[data-placebtn]").forEach(b=>b.onclick=()=>{showPlace(b.dataset.placebtn);
-  window.scrollTo({top:0,behavior:"smooth"});});
+ app.querySelectorAll("[data-placebtn]").forEach(b=>b.onclick=()=>showPlace(b.dataset.placebtn));
 };
 function wireSermonRef(root){
  root.querySelectorAll("[data-sermonref]").forEach(b=>b.onclick=async()=>{
@@ -527,12 +529,17 @@ renderTimeline=async function(app){
  <p class="mut"><span class="badge">ذهبي: عهد قديم</span> <span class="badge conf">أخضر: عهد جديد</span> <span class="badge">أزرق: كنيسة مبكرة</span> — انقر أي محطة لتفاصيلها.</p>
  <div class="tlvis" id="tlList">
  ${all.map((t,i)=>{const era=/ق\.?\s?م|قبل الميلاد/.test(t[0])?"ot":(/م$|ميلاد|القرن/.test(t[0])&&i>all.length*0.75?"church":"nt");
-  return `<div class="tlitem ${era}" data-tl="${esc(norm(t.join(" ")))}">
+  return `<div class="tlitem ${era}" data-tl="${esc(norm(t.join(" ")))}" data-tlidx="${i}">
   <b class="gold">${esc(t[0])}</b> — ${esc(t[1])}
   <div class="det"><p class="mut">${esc(t[2]||"")}</p></div></div>`;}).join("")}
  </div></div>`;
  $("#back").onclick=()=>{state.view="study";render();};
- app.querySelectorAll(".tlitem").forEach(el=>el.onclick=()=>el.classList.toggle("open"));
+ app.querySelectorAll(".tlitem").forEach(el=>el.onclick=()=>{
+  const t=all[+el.dataset.tlidx];if(!t)return;
+  if(typeof openScreen==="function")openScreen("محطة في الخط الزمني",
+   `<div class="card"><h2>${esc(t[0])} — ${esc(t[1])}</h2><p>${esc(t[2]||"")}</p></div>`,
+   null,{key:"timeline:"+el.dataset.tlidx});
+ });
  $("#tlQ").oninput=e=>{const q=norm(e.target.value);
   app.querySelectorAll(".tlitem").forEach(el=>el.style.display=!q||el.dataset.tl.includes(q)?"":"none");};
 };
@@ -763,9 +770,7 @@ renderHome=async function(app){
 const _renderStudy=renderStudy;
 renderStudy=async function(app){
  await _renderStudy(app);
- const q=$("#q");let deb=null;
- if(q)q.addEventListener("input",()=>{clearTimeout(deb);
-  deb=setTimeout(()=>{if(q.value.trim().length>=2)doSearch(q.value);},300);});
+ // البحث صريح بزر «ابحث» أو Enter حتى تفتح النتائج شاشة مستقلة لا أسفل الصفحة
  const extra=document.createElement("div");
  extra.innerHTML=voiceRefHtml()+
  `<div class="card"><h2>أقسام إضافية</h2>
@@ -916,14 +921,16 @@ renderFile=async function(app){
   delete f.edited;editedOf(f);saveFiles();render();toast("استُعيد النص الأصلي وملاحظاتك باقية");}};
  const cb=$("#coherenceBtn");
  if(cb)cb.onclick=async()=>{const issues=await coherenceCheck(f);
-  $("#coherenceOut").innerHTML=issues.length
+  const cohHtml=issues.length
    ?`<h3>تنبيهات الترابط (${issues.length})</h3>`+issues.map(([p,fix])=>
      `<div class="warn"><b>${esc(p)}</b><br><span class="gold">إصلاح مقترح:</span> ${esc(fix)}</div>`).join("")
-   :'<div class="okbox"><b>الهيكل مترابط:</b> العنوان والمحاور على القاعدة، وكل محور مربوط بكلمات النص وله تطبيق، والانتقالات موجودة.</div>';};
+   :'<div class="okbox"><b>الهيكل مترابط:</b> العنوان والمحاور على القاعدة، وكل محور مربوط بكلمات النص وله تطبيق، والانتقالات موجودة.</div>';
+  if(typeof openScreen==="function")await openScreen("فحص ترابط العظة",
+   `<div class="card">${cohHtml}</div>`,null,{key:"coherence:"+f.id,returnOnRender:true});};
  const ms=$("#moreSugg");
  if(ms)ms.onclick=()=>{
   const batch=suggestBatch(f);
-  $("#suggOut").innerHTML=`<h3>عناوين رئيسية — قافية «${esc(batch.rhyme)}»</h3>
+  const suggHtml=`<h3>عناوين رئيسية — قافية «${esc(batch.rhyme)}»</h3>
   ${batch.titles.map(t=>`<div class="opt sugg" data-suggtitle="${esc(t)}"><span class="dot"></span>
    <span style="color:var(--red);font-weight:700">${rhymeHtml(t)}</span>
    <span class="wc">${countWords(t)} كلمات</span></div>`).join("")}
@@ -931,16 +938,20 @@ renderFile=async function(app){
   ${batch.axes.map((t,i)=>`<div class="opt sugg" data-suggaxis="${i}|${esc(t)}"><span class="dot"></span>
    <span class="axis-title">${i+1}. ${rhymeHtml(t)}</span></div>`).join("")}
   <button id="adoptAxes">اعتماد المحاور الثلاثة</button>`;
-  app.querySelectorAll("[data-suggtitle]").forEach(el=>el.onclick=()=>{
+  const wireSugg=root=>{
+  root.querySelectorAll("[data-suggtitle]").forEach(el=>el.onclick=()=>{
    editedOf(f).title=el.dataset.suggtitle;saveFiles();render();
    toast("ثُبّت العنوان في هيكلك");});
-  app.querySelectorAll("[data-suggaxis]").forEach(el=>el.onclick=()=>{
+  root.querySelectorAll("[data-suggaxis]").forEach(el=>el.onclick=()=>{
    const [i,t]=el.dataset.suggaxis.split("|");
    editedOf(f).axes[+i].title=t;saveFiles();render();
    toast("ثُبّت عنوان المحور "+(+i+1));});
-  const aa=$("#adoptAxes");
+  const aa=root.querySelector("#adoptAxes");
   if(aa)aa.onclick=()=>{batch.axes.forEach((t,i)=>editedOf(f).axes[i].title=t);
    saveFiles();render();toast("ثُبّتت المحاور الثلاثة المسجوعة");};};
+  if(typeof openScreen==="function")openScreen("اقتراحات أخرى بالسجع",
+   `<div class="card">${suggHtml}</div>`,wireSugg,{key:"suggestions:"+f.id+":"+batch.rhyme,returnOnRender:true});
+ };
  const dw=$("#dlWord");if(dw)dw.onclick=()=>downloadWord(f,false);
  const pp=$("#printPdf");if(pp)pp.onclick=()=>printSermon(f);
  const pc=$("#printCard");if(pc)pc.onclick=()=>printCard(f);

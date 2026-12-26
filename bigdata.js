@@ -158,13 +158,28 @@ renderTopics=async function(app){
     <button data-sermonref2="${c}|${ch}|${v}|${v}">جهّز عظة من الشاهد</button>`;}
    body+="</div>";}
  }
+ const topicDetail=!!body||state.naveTopic!=null;
+ if(topicDetail){
+  app.innerHTML=`<button class="back" id="back">→ رجوع</button>
+  <h1>موضوع كتابي</h1><div id="topicBody">${body||'<p class="mut">جارٍ تحميل الموضوع…</p>'}</div>`;
+  $("#back").onclick=()=>{state.topic=null;state.naveTopic=null;state.view="topics";render();};
+  wireStudyLinks(app);
+  if(state.naveTopic!=null)loadNaveTopics().then(async()=>{
+   const bodyEl=$("#topicBody");
+   if(bodyEl&&_naveTopics[state.naveTopic]){
+    bodyEl.innerHTML=await naveTopicBodyHtml(_naveTopics[state.naveTopic]);
+    wireStudyLinks(bodyEl);
+   }
+  }).catch(()=>{const bodyEl=$("#topicBody");
+   if(bodyEl)bodyEl.innerHTML='<p class="mut">تعذّر تحميل فهرس Nave؛ تحقق من الإنترنت أو حمّل البيانات دون إنترنت من قسم التحميل.</p>';});
+  return;
+ }
  app.innerHTML=`<button class="back" id="back">→ رجوع</button>
  <h1>فهرس المواضيع الكتابية</h1>
  <p class="mut">مواضيع عربية مختارة بشواهد جاهزة في المقدمة، وفهرس Nave الموضوعي الكامل: ${BIG_COUNTS.topics.toLocaleString("ar")} موضوعاً و${BIG_COUNTS.topicRefs.toLocaleString("ar")} شاهداً (أسماء المواضيع بالإنجليزية كما في المصدر، والشواهد بنص فاندايك).</p>
- <div class="card"><input id="topicQ" placeholder="ابحث بموضوع عربي أو إنجليزي: صبر، غفران، CONFESSION, LOVE...">
+ <div class="card"><input id="topicQ" value="${esc(state.topicQuery||"")}" placeholder="ابحث بموضوع عربي أو إنجليزي: صبر، غفران، CONFESSION, LOVE...">
  <div id="topicBtns" style="margin-top:10px">${ALL.map(t=>`<button data-topic="${esc(t[0])}" class="${sel===t[0]&&state.naveTopic==null?"on":""}">${esc(t[0])} (${t[1].length})</button>`).join("")}</div>
- <div id="naveOut" style="margin-top:10px"><p class="mut">جارٍ تحميل فهرس Nave…</p></div></div>
- <div id="topicBody">${body}</div>`;
+ <div id="naveOut" style="margin-top:10px"><p class="mut">جارٍ تحميل فهرس Nave…</p></div></div>`;
  $("#back").onclick=()=>{state.view="study";render();};
  wireStudyLinks(app);
  const naveOut=$("#naveOut");
@@ -177,23 +192,15 @@ renderTopics=async function(app){
   naveOut.innerHTML=`<p class="mut">فهرس Nave${qq?` — ${matches.length} نتيجة`:" — أول المواضيع، وابحث بالإنجليزية للبقية"}:</p>`+
    (matches.length?matches.map(([t,i])=>`<button data-nave="${i}" dir="ltr">${esc(t[0])} (${t[1].length})</button>`).join("")
     :'<p class="mut">لا موضوع إنجليزي بهذا الاسم؛ جرّب كلمة أخرى مثل LOVE أو FAITH.</p>');
-  naveOut.querySelectorAll("[data-nave]").forEach(b=>b.onclick=async()=>{
-   state.naveTopic=+b.dataset.nave;state.topic=null;
-   const bodyEl=$("#topicBody");
-   bodyEl.innerHTML=await naveTopicBodyHtml(_naveTopics[state.naveTopic]);
-   wireStudyLinks(bodyEl);
-   bodyEl.scrollIntoView({behavior:"smooth"});
+  naveOut.querySelectorAll("[data-nave]").forEach(b=>b.onclick=()=>{
+   state.naveTopic=+b.dataset.nave;state.topic=null;state.view="topics";render();window.scrollTo(0,0);
   });
  };
- loadNaveTopics().then(async()=>{
-  renderNaveList($("#topicQ").value);
-  if(state.naveTopic!=null&&_naveTopics[state.naveTopic]){
-   const bodyEl=$("#topicBody");
-   bodyEl.innerHTML=await naveTopicBodyHtml(_naveTopics[state.naveTopic]);
-   wireStudyLinks(bodyEl);
-  }
- }).catch(()=>{naveOut.innerHTML='<p class="mut">تعذّر تحميل فهرس Nave؛ تحقق من الإنترنت أو حمّل البيانات دون إنترنت من قسم التحميل.</p>';});
+ loadNaveTopics().then(()=>{renderNaveList($("#topicQ").value);
+  const q0=norm(state.topicQuery||"");
+  if(q0)app.querySelectorAll("[data-topic]").forEach(b=>b.style.display=norm(b.dataset.topic).includes(q0)?"":"none");}).catch(()=>{naveOut.innerHTML='<p class="mut">تعذّر تحميل فهرس Nave؛ تحقق من الإنترنت أو حمّل البيانات دون إنترنت من قسم التحميل.</p>';});
  $("#topicQ").oninput=e=>{
+  state.topicQuery=e.target.value;
   const q=norm(e.target.value);
   app.querySelectorAll("[data-topic]").forEach(b=>b.style.display=!q||norm(b.dataset.topic).includes(q)?"":"none");
   renderNaveList(e.target.value);
@@ -257,17 +264,19 @@ renderLexicon=async function(app){
  <p class="mut">كل مداخل سترونج العبرية (${BIG_COUNTS.strongH.toLocaleString("ar")}) واليونانية (${BIG_COUNTS.strongG.toLocaleString("ar")}) بالنطق والتعريف الإنجليزي الأصلي، بجانب البطاقات العربية الغنية للكلمات الأساسية أعلاه. ابحث برقم سترونج أو الكلمة الأصلية أو نطقها أو كلمة إنجليزية من التعريف.</p>
  <input id="strongQ" placeholder="مثال: H2617 أو G4102 أو hesed أو agape أو love">
  <div style="margin-top:10px"><button class="primary" id="strongGo">ابحث في سترونج الكامل</button></div>
- <div id="strongOut"></div>`;
+ <p class="mut">تفتح النتائج في شاشة مستقلة مع زر رجوع.</p>`;
  app.appendChild(card);
  const go=async()=>{
-  const out=$("#strongOut");
-  out.innerHTML='<p class="mut">جارٍ تحميل القاموس…</p>';
+  const q=$("#strongQ").value;
+  let html;
   try{
    const lex=await loadStrongLex();
-   const res=strongSearch(lex,$("#strongQ").value);
-   out.innerHTML=res.length?`<p class="mut">${res.length} نتيجة${res.length>=60?" (أول 60)":""}</p>`+res.map(strongCardHtml).join("")
+   const res=strongSearch(lex,q);
+   html=res.length?`<p class="mut">${res.length} نتيجة${res.length>=60?" (أول 60)":""} — افتح أي مدخل لشاشته المستقلة</p>`+res.map(strongCardHtml).join("")
     :"<p>لا نتيجة. جرّب رقم سترونج مثل H2617 أو G4102، أو نطقاً مثل hesed.</p>";
-  }catch(e){out.innerHTML='<p class="mut">تعذّر تحميل القاموس؛ تحقق من الإنترنت أو حمّل البيانات دون إنترنت.</p>';}
+  }catch(e){html='<p class="mut">تعذّر تحميل القاموس؛ تحقق من الإنترنت أو حمّل البيانات دون إنترنت.</p>';}
+  if(typeof openScreen==="function")await openScreen("نتائج قاموس سترونج الكامل",
+   `<div class="card"><h2>نتائج «${esc(q)}»</h2>${html}</div>`,null,{key:"strong:"+q});
  };
  $("#strongGo").onclick=go;
  $("#strongQ").onkeydown=e=>{if(e.key==="Enter")go();};

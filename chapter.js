@@ -221,9 +221,10 @@ async function renderChapter(app) {
     `<div class="card"><div class="row">` +
     `<div><label>السفر</label><select id="chBook">${bookOpts}</select></div>` +
     `<div><label>الإصحاح</label><select id="chNum"></select></div></div>` +
-    `<div style="margin-top:10px"><button id="chPrev">الإصحاح السابق</button>` +
-    `<button id="chNext">الإصحاح التالي</button></div></div>` +
-    `<div id="chBody"><p class="mut">جارٍ تحميل بيانات الإصحاح…</p></div>` +
+    `<div style="margin-top:10px"><button class="primary" id="chShow">اعرض خريطة الإصحاح وصورته</button>` +
+    `<button id="chPrev">الإصحاح السابق</button>` +
+    `<button id="chNext">الإصحاح التالي</button></div>` +
+    `<p class="mut">يفتح الإصحاح في شاشة مستقلة مع زر رجوع.</p></div>` +
     `<div class="card"><h2>المصادر والحدود</h2>` +
     `<p>الأماكن وإحداثياتها ودرجات ثقة تعيينها من OpenBible.info Bible Geocoding Data ` +
     `(CC BY 4.0)، مع استبعاد الإحداثيات المأخوذة من OpenStreetMap. التعيين الأرجح واحد لكل مكان، ` +
@@ -243,13 +244,34 @@ async function renderChapter(app) {
   };
   const show = async () => {
     state.chapterSel = { code: bookSel.value, ch: +chSel.value };
-    $("#chBody").innerHTML = await chapterCardHtml(bookSel.value, +chSel.value);
+    const code = bookSel.value, ch = +chSel.value;
+    const html = await chapterCardHtml(code, ch);
+    if (typeof openScreen === "function") {
+      await openScreen("خريطة الإصحاح وصورته",
+        html + `<div class="card"><button id="chPrev2">الإصحاح السابق</button>
+        <button id="chNext2">الإصحاح التالي</button></div>`,
+        root => {
+          const go = d => {
+            const b = chapterBook(code);
+            let nch = ch + d, ncode = code;
+            if (nch < 1 || nch > b.chapters) {
+              const i = books.findIndex(x => x.code === code) + d;
+              if (i < 0 || i >= books.length) return;
+              ncode = books[i].code; nch = d > 0 ? 1 : books[i].chapters;
+            }
+            bookSel.value = ncode; sel.ch = nch; fillChapters(); chSel.value = String(nch); show();
+          };
+          const pv = root.querySelector("#chPrev2"), nx = root.querySelector("#chNext2");
+          if (pv) pv.onclick = () => go(-1);
+          if (nx) nx.onclick = () => go(1);
+        }, {key: "chapter:" + code + "." + ch});
+    }
   };
   bookSel.value = sel.code;
   fillChapters();
   chSel.value = String(sel.ch);
-  bookSel.onchange = () => { sel.ch = 1; fillChapters(); chSel.value = "1"; show(); };
-  chSel.onchange = show;
+  bookSel.onchange = () => { sel.ch = 1; fillChapters(); chSel.value = "1"; state.chapterSel={code:bookSel.value,ch:1}; };
+  chSel.onchange = () => { state.chapterSel={code:bookSel.value,ch:+chSel.value}; };
   const step = d => {
     const b = chapterBook(bookSel.value);
     let ch = +chSel.value + d, code = bookSel.value;
@@ -260,9 +282,10 @@ async function renderChapter(app) {
       ch = d > 0 ? 1 : books[i].chapters;
       bookSel.value = code;
     }
-    sel.ch = ch; fillChapters(); chSel.value = String(ch); show();
+    sel.ch = ch; fillChapters(); chSel.value = String(ch);
+    state.chapterSel = { code: bookSel.value, ch };
   };
   $("#chPrev").onclick = () => step(-1);
   $("#chNext").onclick = () => step(1);
-  await show();
+  $("#chShow").onclick = show;
 }

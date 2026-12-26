@@ -107,7 +107,7 @@ async function renderCompare(app) {
   <div><label>إلى آية</label><input id="cmpTo" type="number" min="1" value="${sel.to || sel.from || 1}"></div></div>
   <div style="margin-top:10px"><button class="primary" id="cmpGo">قارن المقطع</button>
   <button id="cmpWhole">قارن الإصحاح كاملاً</button></div>
-  <div id="cmpOut"><p class="mut">جارٍ التحميل…</p></div></div>
+  <p class="mut">تفتح المقارنة في شاشة مستقلة مع زر رجوع.</p></div>
   <div class="card"><h3>النص الأصلي</h3>
   <p class="mut">الكلمات العبرية واليونانية وبطاقاتها في قسم دراسة المقطع واللغات الأصلية، فلا تُكرَّر هنا.</p>
   <button id="cmpOriginal">افتح دراسة المقطع والنص الأصلي</button></div>`;
@@ -133,7 +133,7 @@ async function renderCompare(app) {
     const rows = rowsAll.slice(from - 1, to);
     const vars = variantsFor(variants.items, code, ch)
       .filter(x => x.v >= from && x.v <= to + 1);
-    app.querySelector("#cmpOut").innerHTML = `
+    const cmpHtml = `
     ${note ? `<p class="mut">⚠️ ${esc(note)}</p>` : ""}
     <h3>${esc(cmpBookName(code))} ${ch}: ${from}-${to}</h3>
     <table class="cmp"><tr><th>آية</th><th>فاندايك</th><th dir="ltr">KJV 1769</th></tr>
@@ -146,7 +146,9 @@ async function renderCompare(app) {
     <p class="mut">مصدر KJV: eBible.org (eng-kjv2006)، نص 1769، ملك عام خارج المملكة المتحدة
     (قيود الطباعة الملكية البريطانية لا تمس الاستعمال الإلكتروني هنا)؛ بفضل CrossWire Bible Society وeBible.org.
     تحقق متقاطع: Project Gutenberg eBook #10 (ملك عام في الولايات المتحدة).</p>`;
-    wireCmpTabs(app);
+    if (typeof openScreen === "function")
+      await openScreen("مقارنة الترجمات", `<div class="card">${cmpHtml}</div>`,
+        root => wireCmpTabs(root), {key: "compare:" + code + "." + ch + ":" + from + "-" + to});
   }
   app.querySelector("#cmpGo").onclick = () => show(false);
   app.querySelector("#cmpWhole").onclick = () => show(true);
@@ -155,7 +157,7 @@ async function renderCompare(app) {
     state.passage = {code: s.code, ch: s.ch, from: s.from || 1, to: s.to || s.from || 1};
     state.view = "passageStudy"; render(); window.scrollTo(0, 0);
   };
-  await show(false);
+  // لا عرض تلقائي أسفل المحدد؛ المقارنة تفتح شاشة مستقلة عند الطلب
 }
 
 /* ---------------- 2) القراءة الزمنية 365 يوماً ---------------- */

@@ -495,11 +495,9 @@ function origWireVerseLists(root) {
   root.querySelectorAll("[data-origverse]").forEach(b => {
     b.onclick = async () => {
       const [code, ch, v] = b.dataset.origverse.split("|");
-      const out = root.querySelector(`[data-origverse-out="${b.dataset.origverse}"]`);
-      if (!out) return;
-      if (out.innerHTML) { out.innerHTML = ""; return; }
-      out.innerHTML = `<p class="mut">جارٍ التحميل…</p>`;
-      out.innerHTML = await origPassageHtml(code, +ch, +v, +v);
+      const html = await origPassageHtml(code, +ch, +v, +v);
+      if (typeof openScreen === "function")
+        await openScreen("كلمة بكلمة", html, null, {key: "origverse:" + b.dataset.origverse});
     };
   });
   root.querySelectorAll("[data-origmore]").forEach(b => {
@@ -565,7 +563,7 @@ async function renderOrig(app) {
     <div><label>من آية</label><input id="opFrom" type="number" min="1" value="1"></div>
     <div><label>إلى آية</label><input id="opTo" type="number" min="1" value="1"></div></div>
     <div style="margin-top:10px"><button class="primary" id="opGo">اعرض كلمة بكلمة</button></div>
-    <div id="opOut"></div></div>
+    <p class="mut">تفتح النتيجة في شاشة مستقلة مع زر رجوع.</p></div>
 
   <div class="card"><h2>البحث الجذري</h2>
     <p class="mut">ابحث بجذر عبري أو يوناني لتصل إلى كل المداخل المشتقة وآيات ورودها من النص الأصلي نفسه. أمثلة: חסד، ἀγαπ، H2617، G26، أو بالعربية حسد/أغاب (تحويل صوتي اجتهادي إلى حروف الجذر).</p>
@@ -573,7 +571,7 @@ async function renderOrig(app) {
       <option value="h">عبرية/آرامية</option><option value="g">يونانية</option></select></div>
     <div><label>الجذر أو رقم سترونج</label><input id="orQ" placeholder="مثال: חסד أو ἀγαπ أو H2617"></div></div>
     <div style="margin-top:10px"><button class="primary" id="orGo">ابحث بالجذر</button></div>
-    <div id="orOut"></div></div>
+    <p class="mut">تفتح النتائج في شاشة مستقلة مع زر رجوع.</p></div>
 
   <div class="card"><h2>البحث النحوي</h2>
     <p class="mut">صفِّ كلمات النص الأصلي بنوعها وتصريفها: أفعال ماضية عبرية، أسماء يونانية مرفوعة، أسماء فاعلين... ثم افتح أي آية كلمة بكلمة.</p>
@@ -582,7 +580,7 @@ async function renderOrig(app) {
     <div><label>السفر</label><select id="ogBook">${gramBookOpts}</select></div></div>
     <div id="ogFields">${origGrammarFieldsHtml("h")}</div>
     <div style="margin-top:10px"><button class="primary" id="ogGo">ابحث نحوياً</button></div>
-    <div id="ogOut"></div></div>
+    <p class="mut">تفتح النتائج في شاشة مستقلة مع زر رجوع.</p></div>
 
   <div class="card"><h2>المصادر والحدود بصدق</h2>${ORIG_ATTRIBUTION}
     <p class="mut">حدود: كلمات عبرية هي حرف جر متصل بضمير (مثل לוֹ) بلا رقم سترونج في المصدر؛ أرقام سترونج اليونانية مُسندة بمطابقة الصيغة المعجمية مع القاموس فبقيت ${(origCounts.ntTokens - origCounts.ntStrongTagged).toLocaleString("ar")} كلمة بلا رقم؛ آيات غائبة عن SBLGNT (كيوحنا 7: 53–8: 11 ورومية 16: 25–27) لا كلمات أصلية لها هنا؛ قراءات qere البديلة غير مدرجة، والمعروض متن WLC. البحث الجذري بالعربية تحويل صوتي اجتهادي قد يحتاج تعديل حرف.</p></div>`;
@@ -596,24 +594,24 @@ async function renderOrig(app) {
   if (typeof wireNav === "function") wireNav();
 
   $id("opGo").onclick = async () => {
-    const out = $id("opOut");
-    out.innerHTML = `<p class="mut">جارٍ التحميل…</p>`;
-    out.innerHTML = await origPassageHtml($id("opBook").value,
+    const html = await origPassageHtml($id("opBook").value,
       +$id("opCh").value || 1, +$id("opFrom").value || 1, +$id("opTo").value || 1);
+    if (typeof openScreen === "function")
+      await openScreen("كلمة بكلمة في مقطع", html, null,
+        {key: "origpassage:" + [$id("opBook").value,$id("opCh").value,$id("opFrom").value,$id("opTo").value].join("|")});
   };
 
   $id("orGo").onclick = async () => {
-    const out = $id("orOut"), lang = $id("orLang").value, q = $id("orQ").value;
-    out.innerHTML = `<p class="mut">جارٍ تحميل فهرس الورود…</p>`;
+    const lang = $id("orLang").value, q = $id("orQ").value; let outHtml="";
+    
     try {
       const [index, lex] = await Promise.all([loadOrigIndex(), loadOrigStrong()]);
       if (typeof loadBooks === "function") await loadBooks();
       const { entries, converted } = origRootSearch(lang, q, index, lex);
       const arCards = origArCards();
       if (!entries.length) {
-        out.innerHTML = `<p>لا مداخل واردة في النص المعتمد لهذا الجذر. جرّب حروف الجذر وحدها مثل חסד أو ἀγαπ، أو رقم سترونج.</p>`;
-        return;
-      }
+        outHtml = `<p>لا مداخل واردة في النص المعتمد لهذا الجذر. جرّب حروف الجذر وحدها مثل חסד أو ἀγαπ، أو رقم سترونج.</p>`;
+      } else {
       let html = converted
         ? `<p class="mut">حُوّل الإدخال العربي صوتياً (اجتهاد) إلى: <b dir="${lang === "h" ? "rtl" : "ltr"}">${_oesc(converted)}</b></p>` : "";
       html += `<p class="mut">${entries.length} مدخلاً مشتقاً وارداً في النص، مرتبة: المطابق للجذر تماماً أولاً ثم الأقرب والأكثر وروداً.</p>`;
@@ -630,17 +628,20 @@ async function renderOrig(app) {
           <p dir="ltr" style="text-align:left" class="mut">${_oesc(origGlossShort(e.def))}</p>
           <div>${origVerseListHtml("root" + i, e.refs, 30)}</div></details>`;
       }).join("");
-      out.innerHTML = html;
-      origWireVerseLists(out);
+      outHtml = html;
+      }
     } catch (e) {
-      out.innerHTML = `<p class="mut">تعذّر تحميل فهرس الورود؛ تحقق من الإنترنت أو حمّل البيانات دون إنترنت.</p>`;
+      outHtml = `<p class="mut">تعذّر تحميل فهرس الورود؛ تحقق من الإنترنت أو حمّل البيانات دون إنترنت.</p>`;
     }
+    if (typeof openScreen === "function")
+      await openScreen("نتائج البحث الجذري", `<div class="card"><h2>الجذر «${_oesc(q)}»</h2>${outHtml}</div>`,
+        root => origWireVerseLists(root), {key: "origroot:" + lang + ":" + q});
   };
   $id("orQ").onkeydown = e => { if (e.key === "Enter") $id("orGo").onclick(); };
 
   $id("ogLang").onchange = () => { $id("ogFields").innerHTML = origGrammarFieldsHtml($id("ogLang").value); };
   $id("ogGo").onclick = async () => {
-    const out = $id("ogOut"), lang = $id("ogLang").value;
+    const lang = $id("ogLang").value; let outHtml="";
     const val = id => { const el = $id(id); return el ? el.value : ""; };
     const crit = lang === "h"
       ? { pos: val("ogPos"), conj: val("ogConj"), stem: val("ogStem"),
@@ -649,18 +650,20 @@ async function renderOrig(app) {
       : { pos: val("ogPos"), tense: val("ogTense"), voice: val("ogVoice"),
           mood: val("ogMood"), case: val("ogCase"), number: val("ogNumber"),
           gender: val("ogGender"), person: val("ogPerson") };
-    out.innerHTML = `<p class="mut">جارٍ تحميل الفهرس النحوي…</p>`;
+    
     try {
       const index = await loadOrigIndex();
       if (typeof loadBooks === "function") await loadBooks();
       const refs = origGrammarSearch(lang, crit, +$id("ogBook").value, index);
-      out.innerHTML = refs.length
+      outHtml = refs.length
         ? origVerseListHtml("gram", refs, 60)
         : `<p>لا كلمات مطابقة لهذه الصفات في النطاق المختار؛ خفّف شرطاً أو وسّع السفر.</p>`;
-      origWireVerseLists(out);
     } catch (e) {
-      out.innerHTML = `<p class="mut">تعذّر تحميل الفهرس النحوي؛ تحقق من الإنترنت أو حمّل البيانات دون إنترنت.</p>`;
+      outHtml = `<p class="mut">تعذّر تحميل الفهرس النحوي؛ تحقق من الإنترنت أو حمّل البيانات دون إنترنت.</p>`;
     }
+    if (typeof openScreen === "function")
+      await openScreen("نتائج البحث النحوي", `<div class="card">${outHtml}</div>`,
+        root => origWireVerseLists(root), {key: "origgrammar:" + lang + ":" + JSON.stringify(crit)});
   };
 }
 if (typeof window !== "undefined") {
