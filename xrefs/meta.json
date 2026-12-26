@@ -1,0 +1,10 @@
+{
+  "source": "OpenBible.info Bible Cross References",
+  "sourceUrl": "https://www.openbible.info/labs/cross-references/",
+  "license": "CC BY 4.0",
+  "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+  "totalRefs": 344799,
+  "versesWithRefs": 29364,
+  "generated": "2026-12-26",
+  "note": "Cross-reference data: OpenBible.info (https://www.openbible.info/labs/cross-references/), licensed under CC BY 4.0; downloaded from https://a.openbible.info/data/cross-references.zip. The source states: \"Unless otherwise indicated, all content is licensed under a Creative Commons Attribution License\"; the data draws primarily from public-domain sources, especially the Treasury of Scripture Knowledge. Modified: re-indexed to this app's global verse numbering (0-based across 31104 verses in www/bible/books.json order, Van Dyck verse counts); a range target is stored as [startIdx, votes, endIdx], a single verse as [targetIdx, votes]; each verse's references are sorted by votes descending and negative-vote references are kept. 0 source references fell outside the app's verse numbering and were dropped."
+}
