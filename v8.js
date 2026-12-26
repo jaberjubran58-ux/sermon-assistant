@@ -52,7 +52,7 @@ structureText=function(f){const e=editedOf(f);
  return [e.title,`${f.bookName} ${f.chapter}: ${f.from}-${f.to} — فاندايك`,"",
  "المقدمة:",e.intro,"","الفكرة المحورية:",e.central,"",
  ...e.axes.flatMap((a,i)=>[`${i+1}. ${a.title} (${a.ref})`,a.body,"التطبيق: "+a.app,""]),
- "الخاتمة والدعوة:",e.conclusion,"","الصلاة:",e.prayer,"","— Gado · مساعد بناء العظات · فكرة Samuel Samaan"].join("\n");};
+ "الخاتمة والدعوة:",e.conclusion,"","الصلاة:",e.prayer,"","— Gado · مساعد بناء العظات · فكرة صموئيل"].join("\n");};
 
 /* ---------- 2) اقتراحات مسجوعة متجددة ---------- */
 const RHYME_FAMILIES=[
@@ -229,7 +229,7 @@ ${ill.length?`<h2>أمثلة تقرّب النص</h2>${ill.map(([k,v])=>`<p><b>$
 ${refsHtml?`<h2>شواهد مرتبطة</h2>${refsHtml}`:""}
 ${words.length?`<h2>كلمات من اللغات الأصلية</h2>${words.slice(0,21).map(x=>`<p><b>${esc(x.form)}</b> (${esc(x.tr||"")} — ${esc(x.lang||"")}، سترونج ${esc(x.strong||"")}): ${esc(x.meaning||"")}${x.use?" — "+esc(x.use):""}</p>`).join("")}`:""}
 ${opts.includeNotes&&f.notes?`<h2>ملاحظاتي</h2><p>${esc(f.notes)}</p>`:""}
-<p class="gado-foot"><b>Gado</b> · مساعد بناء العظات · فكرة Samuel Samaan</p>
+<p class="gado-foot"><b>Gado</b> · مساعد بناء العظات · فكرة صموئيل</p>
 </body></html>`;
 }
 function downloadBlob(blob,name){const a=document.createElement("a");
@@ -270,7 +270,7 @@ ${d.refrain?`<p class="gold">اللازمة: ${esc(d.refrain)}</p>`:""}
 <tr><td>مقدمة وقراءة النص</td><td>6</td></tr>
 ${e.axes.map((a,i)=>`<tr><td>المحور ${i+1}: ${esc(a.title)}</td><td>${per}</td></tr>`).join("")}
 <tr><td>خاتمة ودعوة وصلاة</td><td>6</td></tr></table>
-<p class="gado-foot"><b>Gado</b> · مساعد بناء العظات · فكرة Samuel Samaan</p>
+<p class="gado-foot"><b>Gado</b> · مساعد بناء العظات · فكرة صموئيل</p>
 </body></html>`;}
 function printCard(f){const win=window.open("","_blank");
  if(!win){toast("اسمح بالنوافذ المنبثقة للطباعة");return;}
@@ -282,14 +282,14 @@ function sharePayload(f,includeNotes){
  const c=JSON.parse(JSON.stringify(f));
  if(!includeNotes){delete c.notes;}
  delete c.suggSeed;delete c.lastSugg;
- return {app:"sermon-assistant",version:9,watermark:"Gado",idea:"Samuel Samaan",files:[c]};}
+ return {app:"sermon-assistant",version:9,watermark:"Gado",idea:"فكرة صموئيل",files:[c]};}
 async function shareSermonFile(f,includeNotes){
  const payload=JSON.stringify(sharePayload(f,includeNotes),null,1);
  const name="عظة-"+editedOf(f).title.replace(/[\\/:*?"<>|«»]/g,"").trim()+".json";
  const file=new File([payload],name,{type:"application/json"});
  if(navigator.canShare&&navigator.canShare({files:[file]})){
   await navigator.share({files:[file],title:editedOf(f).title,
-   text:"ملف عظة من مساعد بناء العظات — Gado · فكرة Samuel Samaan"+(includeNotes?"":" (دون ملاحظات خاصة)")});
+   text:"ملف عظة من مساعد بناء العظات — Gado · فكرة صموئيل"+(includeNotes?"":" (دون ملاحظات خاصة)")});
  }else{downloadBlob(new Blob([payload],{type:"application/json"}),name);
   toast("نُزّل ملف المشاركة"+(includeNotes?"":" دون ملاحظاتك الخاصة")+" — أرسله لمن تشاء، ويستورده من التطبيق بدمج لا يحذف ملفاته");}}
 
