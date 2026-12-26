@@ -1,0 +1,708 @@
+{
+ "generated": "2026-12-26",
+ "builtBy": "build-orig.py",
+ "sources": [
+  {
+   "part": "Old Testament text + lemma/Strong + morphology",
+   "name": "Open Scriptures Hebrew Bible (OSHB), Westminster Leningrad Codex",
+   "url": "https://github.com/openscriptures/morphhb",
+   "commit": "db6c5c9b46b8f39346f10915ddb1a70dcd429901",
+   "license": "WLC text: Public Domain. Lemma and morphology data: CC BY 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+   "attribution": "Original work of the Open Scriptures Hebrew Bible available at https://github.com/openscriptures/morphhb",
+   "changes": "Cantillation marks removed (niqqud kept); versification converted from WLC to the app (Van Dyke) numbering using the source VerseMap.xml and in-verse KJV notes; qere variant words in notes not included (ketiv main text shown); words re-encoded as per-book index tables."
+  },
+  {
+   "part": "New Testament text",
+   "name": "SBL Greek New Testament (SBLGNT)",
+   "url": "http://sblgnt.com/",
+   "license": "CC BY 4.0",
+   "licenseUrl": "http://sblgnt.com/license/",
+   "attribution": "SBL Greek New Testament, Society of Biblical Literature, CC BY 4.0",
+   "changes": "Punctuation stripped from word forms (MorphGNT word column); re-encoded as per-book index tables."
+  },
+  {
+   "part": "New Testament morphology + lemmas",
+   "name": "MorphGNT: SBLGNT Edition (Tauber, ed. 2017, v6.12)",
+   "url": "https://github.com/morphgnt/sblgnt",
+   "commit": "aaed91e57c8e4a8dc9a2383e129ca5e75fe6393d",
+   "license": "CC BY-SA 3.0 (derived Greek data here shared under the same license)",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+   "attribution": "MorphGNT morphological parsing and lemmatization, CC BY-SA 3.0",
+   "changes": "Strong numbers assigned by lemma matching against the local Strong lexicon (see greekStrongMapping counts); parsing codes translated to Arabic in orig.js."
+  },
+  {
+   "part": "Strong definitions / pronunciation (existing local file)",
+   "name": "Open Scriptures Strong's Dictionaries (www/lexicon-strong.json)",
+   "url": "https://github.com/openscriptures/strongs",
+   "license": "CC-BY-SA (version unspecified in source headers)",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/"
+  }
+ ],
+ "summary": {
+  "otTokens": 305507,
+  "otStrongTagged": 299556,
+  "otVersesCovered": 23144,
+  "otAppVerses": 23145,
+  "ntTokens": 137554,
+  "ntStrongTagged": 136671,
+  "ntVersesCovered": 7927,
+  "ntAppVerses": 7959,
+  "greekStrongMapping": {
+   "exact": 133997,
+   "alias": 747,
+   "normalized": 830,
+   "unmapped": 883,
+   "variant-rule": 511,
+   "disambiguated": 586
+  },
+  "booksRawBytes": 10216263,
+  "indexRawBytes": 2679254,
+  "indexGzipBytes": 914089,
+  "totalRawBytes": 12895517,
+  "totalGzipBytes": 3726649
+ },
+ "books": {
+  "GEN": {
+   "lang": "h",
+   "tokens": 20612,
+   "strongTagged": 20142,
+   "versesCovered": 1533,
+   "appVerses": 1533,
+   "rawBytes": 454587,
+   "gzipBytes": 116144
+  },
+  "EXO": {
+   "lang": "h",
+   "tokens": 16713,
+   "strongTagged": 16420,
+   "versesCovered": 1213,
+   "appVerses": 1213,
+   "rawBytes": 364840,
+   "gzipBytes": 91248
+  },
+  "LEV": {
+   "lang": "h",
+   "tokens": 11950,
+   "strongTagged": 11706,
+   "versesCovered": 859,
+   "appVerses": 859,
+   "rawBytes": 248025,
+   "gzipBytes": 58143
+  },
+  "NUM": {
+   "lang": "h",
+   "tokens": 16413,
+   "strongTagged": 16126,
+   "versesCovered": 1288,
+   "appVerses": 1288,
+   "rawBytes": 347856,
+   "gzipBytes": 82753
+  },
+  "DEU": {
+   "lang": "h",
+   "tokens": 14294,
+   "strongTagged": 13844,
+   "versesCovered": 959,
+   "appVerses": 959,
+   "rawBytes": 324172,
+   "gzipBytes": 83868
+  },
+  "JOS": {
+   "lang": "h",
+   "tokens": 10051,
+   "strongTagged": 9848,
+   "versesCovered": 658,
+   "appVerses": 658,
+   "rawBytes": 224688,
+   "gzipBytes": 56626
+  },
+  "JDG": {
+   "lang": "h",
+   "tokens": 9885,
+   "strongTagged": 9629,
+   "versesCovered": 618,
+   "appVerses": 618,
+   "rawBytes": 228938,
+   "gzipBytes": 60826
+  },
+  "RUT": {
+   "lang": "h",
+   "tokens": 1294,
+   "strongTagged": 1237,
+   "versesCovered": 85,
+   "appVerses": 85,
+   "rawBytes": 36446,
+   "gzipBytes": 11344
+  },
+  "1SA": {
+   "lang": "h",
+   "tokens": 13264,
+   "strongTagged": 12977,
+   "versesCovered": 810,
+   "appVerses": 810,
+   "rawBytes": 300059,
+   "gzipBytes": 78912
+  },
+  "2SA": {
+   "lang": "h",
+   "tokens": 11039,
+   "strongTagged": 10818,
+   "versesCovered": 695,
+   "appVerses": 695,
+   "rawBytes": 250192,
+   "gzipBytes": 67617
+  },
+  "1KI": {
+   "lang": "h",
+   "tokens": 13140,
+   "strongTagged": 12914,
+   "versesCovered": 816,
+   "appVerses": 816,
+   "rawBytes": 293134,
+   "gzipBytes": 74808
+  },
+  "2KI": {
+   "lang": "h",
+   "tokens": 12281,
+   "strongTagged": 12124,
+   "versesCovered": 719,
+   "appVerses": 719,
+   "rawBytes": 268746,
+   "gzipBytes": 68212
+  },
+  "1CH": {
+   "lang": "h",
+   "tokens": 10747,
+   "strongTagged": 10629,
+   "versesCovered": 942,
+   "appVerses": 942,
+   "rawBytes": 261504,
+   "gzipBytes": 69333
+  },
+  "2CH": {
+   "lang": "h",
+   "tokens": 13316,
+   "strongTagged": 13121,
+   "versesCovered": 822,
+   "appVerses": 822,
+   "rawBytes": 307747,
+   "gzipBytes": 80274
+  },
+  "EZR": {
+   "lang": "h",
+   "tokens": 3754,
+   "strongTagged": 3711,
+   "versesCovered": 280,
+   "appVerses": 280,
+   "rawBytes": 103413,
+   "gzipBytes": 29718
+  },
+  "NEH": {
+   "lang": "h",
+   "tokens": 5312,
+   "strongTagged": 5208,
+   "versesCovered": 405,
+   "appVerses": 406,
+   "rawBytes": 142042,
+   "gzipBytes": 39991
+  },
+  "EST": {
+   "lang": "h",
+   "tokens": 3045,
+   "strongTagged": 2992,
+   "versesCovered": 167,
+   "appVerses": 167,
+   "rawBytes": 73210,
+   "gzipBytes": 19869
+  },
+  "JOB": {
+   "lang": "h",
+   "tokens": 8343,
+   "strongTagged": 8171,
+   "versesCovered": 1070,
+   "appVerses": 1070,
+   "rawBytes": 233786,
+   "gzipBytes": 70012
+  },
+  "PSA": {
+   "lang": "h",
+   "tokens": 19587,
+   "strongTagged": 19164,
+   "versesCovered": 2461,
+   "appVerses": 2461,
+   "rawBytes": 505149,
+   "gzipBytes": 147353
+  },
+  "PRO": {
+   "lang": "h",
+   "tokens": 6915,
+   "strongTagged": 6832,
+   "versesCovered": 915,
+   "appVerses": 915,
+   "rawBytes": 187568,
+   "gzipBytes": 56193
+  },
+  "ECC": {
+   "lang": "h",
+   "tokens": 2987,
+   "strongTagged": 2937,
+   "versesCovered": 222,
+   "appVerses": 222,
+   "rawBytes": 76947,
+   "gzipBytes": 22247
+  },
+  "SNG": {
+   "lang": "h",
+   "tokens": 1251,
+   "strongTagged": 1210,
+   "versesCovered": 117,
+   "appVerses": 117,
+   "rawBytes": 39577,
+   "gzipBytes": 12777
+  },
+  "ISA": {
+   "lang": "h",
+   "tokens": 16932,
+   "strongTagged": 16622,
+   "versesCovered": 1292,
+   "appVerses": 1292,
+   "rawBytes": 447408,
+   "gzipBytes": 131403
+  },
+  "JER": {
+   "lang": "h",
+   "tokens": 21836,
+   "strongTagged": 21442,
+   "versesCovered": 1364,
+   "appVerses": 1364,
+   "rawBytes": 485781,
+   "gzipBytes": 129330
+  },
+  "LAM": {
+   "lang": "h",
+   "tokens": 1542,
+   "strongTagged": 1502,
+   "versesCovered": 154,
+   "appVerses": 154,
+   "rawBytes": 47296,
+   "gzipBytes": 15675
+  },
+  "EZK": {
+   "lang": "h",
+   "tokens": 18730,
+   "strongTagged": 18350,
+   "versesCovered": 1273,
+   "appVerses": 1273,
+   "rawBytes": 436394,
+   "gzipBytes": 110955
+  },
+  "DAN": {
+   "lang": "h",
+   "tokens": 5919,
+   "strongTagged": 5798,
+   "versesCovered": 357,
+   "appVerses": 357,
+   "rawBytes": 162494,
+   "gzipBytes": 44898
+  },
+  "HOS": {
+   "lang": "h",
+   "tokens": 2381,
+   "strongTagged": 2295,
+   "versesCovered": 197,
+   "appVerses": 197,
+   "rawBytes": 69988,
+   "gzipBytes": 22204
+  },
+  "JOL": {
+   "lang": "h",
+   "tokens": 957,
+   "strongTagged": 946,
+   "versesCovered": 73,
+   "appVerses": 73,
+   "rawBytes": 29509,
+   "gzipBytes": 9829
+  },
+  "AMO": {
+   "lang": "h",
+   "tokens": 2042,
+   "strongTagged": 2016,
+   "versesCovered": 146,
+   "appVerses": 146,
+   "rawBytes": 56604,
+   "gzipBytes": 17493
+  },
+  "OBA": {
+   "lang": "h",
+   "tokens": 291,
+   "strongTagged": 284,
+   "versesCovered": 21,
+   "appVerses": 21,
+   "rawBytes": 9528,
+   "gzipBytes": 3558
+  },
+  "JON": {
+   "lang": "h",
+   "tokens": 688,
+   "strongTagged": 668,
+   "versesCovered": 48,
+   "appVerses": 48,
+   "rawBytes": 20294,
+   "gzipBytes": 6738
+  },
+  "MIC": {
+   "lang": "h",
+   "tokens": 1396,
+   "strongTagged": 1373,
+   "versesCovered": 105,
+   "appVerses": 105,
+   "rawBytes": 43816,
+   "gzipBytes": 14760
+  },
+  "NAM": {
+   "lang": "h",
+   "tokens": 558,
+   "strongTagged": 551,
+   "versesCovered": 47,
+   "appVerses": 47,
+   "rawBytes": 19445,
+   "gzipBytes": 7123
+  },
+  "HAB": {
+   "lang": "h",
+   "tokens": 671,
+   "strongTagged": 657,
+   "versesCovered": 56,
+   "appVerses": 56,
+   "rawBytes": 22047,
+   "gzipBytes": 7915
+  },
+  "ZEP": {
+   "lang": "h",
+   "tokens": 767,
+   "strongTagged": 763,
+   "versesCovered": 53,
+   "appVerses": 53,
+   "rawBytes": 23342,
+   "gzipBytes": 7924
+  },
+  "HAG": {
+   "lang": "h",
+   "tokens": 600,
+   "strongTagged": 592,
+   "versesCovered": 38,
+   "appVerses": 38,
+   "rawBytes": 16045,
+   "gzipBytes": 5110
+  },
+  "ZEC": {
+   "lang": "h",
+   "tokens": 3128,
+   "strongTagged": 3081,
+   "versesCovered": 211,
+   "appVerses": 211,
+   "rawBytes": 83291,
+   "gzipBytes": 24374
+  },
+  "MAL": {
+   "lang": "h",
+   "tokens": 876,
+   "strongTagged": 856,
+   "versesCovered": 55,
+   "appVerses": 55,
+   "rawBytes": 26031,
+   "gzipBytes": 8659
+  },
+  "MAT": {
+   "lang": "g",
+   "tokens": 18329,
+   "strongTagged": 18218,
+   "versesCovered": 1068,
+   "appVerses": 1071,
+   "rawBytes": 357089,
+   "gzipBytes": 95048
+  },
+  "MRK": {
+   "lang": "g",
+   "tokens": 11286,
+   "strongTagged": 11207,
+   "versesCovered": 673,
+   "appVerses": 678,
+   "rawBytes": 233339,
+   "gzipBytes": 65143
+  },
+  "LUK": {
+   "lang": "g",
+   "tokens": 19446,
+   "strongTagged": 19292,
+   "versesCovered": 1149,
+   "appVerses": 1151,
+   "rawBytes": 392010,
+   "gzipBytes": 108521
+  },
+  "JHN": {
+   "lang": "g",
+   "tokens": 15438,
+   "strongTagged": 15388,
+   "versesCovered": 866,
+   "appVerses": 879,
+   "rawBytes": 259967,
+   "gzipBytes": 67386
+  },
+  "ACT": {
+   "lang": "g",
+   "tokens": 18412,
+   "strongTagged": 18282,
+   "versesCovered": 1002,
+   "appVerses": 1007,
+   "rawBytes": 383813,
+   "gzipBytes": 107086
+  },
+  "ROM": {
+   "lang": "g",
+   "tokens": 7055,
+   "strongTagged": 7017,
+   "versesCovered": 430,
+   "appVerses": 433,
+   "rawBytes": 156288,
+   "gzipBytes": 44538
+  },
+  "1CO": {
+   "lang": "g",
+   "tokens": 6812,
+   "strongTagged": 6751,
+   "versesCovered": 437,
+   "appVerses": 437,
+   "rawBytes": 147296,
+   "gzipBytes": 42770
+  },
+  "2CO": {
+   "lang": "g",
+   "tokens": 4473,
+   "strongTagged": 4445,
+   "versesCovered": 256,
+   "appVerses": 257,
+   "rawBytes": 103343,
+   "gzipBytes": 31225
+  },
+  "GAL": {
+   "lang": "g",
+   "tokens": 2226,
+   "strongTagged": 2212,
+   "versesCovered": 149,
+   "appVerses": 149,
+   "rawBytes": 57910,
+   "gzipBytes": 18685
+  },
+  "EPH": {
+   "lang": "g",
+   "tokens": 2416,
+   "strongTagged": 2400,
+   "versesCovered": 155,
+   "appVerses": 155,
+   "rawBytes": 59740,
+   "gzipBytes": 18804
+  },
+  "PHP": {
+   "lang": "g",
+   "tokens": 1626,
+   "strongTagged": 1618,
+   "versesCovered": 104,
+   "appVerses": 104,
+   "rawBytes": 43600,
+   "gzipBytes": 14272
+  },
+  "COL": {
+   "lang": "g",
+   "tokens": 1580,
+   "strongTagged": 1572,
+   "versesCovered": 95,
+   "appVerses": 95,
+   "rawBytes": 42786,
+   "gzipBytes": 13632
+  },
+  "1TH": {
+   "lang": "g",
+   "tokens": 1473,
+   "strongTagged": 1463,
+   "versesCovered": 89,
+   "appVerses": 89,
+   "rawBytes": 37465,
+   "gzipBytes": 11888
+  },
+  "2TH": {
+   "lang": "g",
+   "tokens": 820,
+   "strongTagged": 816,
+   "versesCovered": 47,
+   "appVerses": 47,
+   "rawBytes": 23314,
+   "gzipBytes": 7755
+  },
+  "1TI": {
+   "lang": "g",
+   "tokens": 1591,
+   "strongTagged": 1579,
+   "versesCovered": 113,
+   "appVerses": 114,
+   "rawBytes": 50443,
+   "gzipBytes": 17044
+  },
+  "2TI": {
+   "lang": "g",
+   "tokens": 1235,
+   "strongTagged": 1227,
+   "versesCovered": 83,
+   "appVerses": 83,
+   "rawBytes": 39925,
+   "gzipBytes": 13386
+  },
+  "TIT": {
+   "lang": "g",
+   "tokens": 659,
+   "strongTagged": 654,
+   "versesCovered": 46,
+   "appVerses": 46,
+   "rawBytes": 24032,
+   "gzipBytes": 8282
+  },
+  "PHM": {
+   "lang": "g",
+   "tokens": 334,
+   "strongTagged": 333,
+   "versesCovered": 25,
+   "appVerses": 25,
+   "rawBytes": 10927,
+   "gzipBytes": 4006
+  },
+  "HEB": {
+   "lang": "g",
+   "tokens": 4935,
+   "strongTagged": 4902,
+   "versesCovered": 303,
+   "appVerses": 303,
+   "rawBytes": 125543,
+   "gzipBytes": 38796
+  },
+  "JAS": {
+   "lang": "g",
+   "tokens": 1739,
+   "strongTagged": 1718,
+   "versesCovered": 108,
+   "appVerses": 108,
+   "rawBytes": 51332,
+   "gzipBytes": 17232
+  },
+  "1PE": {
+   "lang": "g",
+   "tokens": 1678,
+   "strongTagged": 1666,
+   "versesCovered": 105,
+   "appVerses": 105,
+   "rawBytes": 51828,
+   "gzipBytes": 17331
+  },
+  "2PE": {
+   "lang": "g",
+   "tokens": 1098,
+   "strongTagged": 1091,
+   "versesCovered": 61,
+   "appVerses": 61,
+   "rawBytes": 35900,
+   "gzipBytes": 12159
+  },
+  "1JN": {
+   "lang": "g",
+   "tokens": 2137,
+   "strongTagged": 2136,
+   "versesCovered": 105,
+   "appVerses": 105,
+   "rawBytes": 40291,
+   "gzipBytes": 11093
+  },
+  "2JN": {
+   "lang": "g",
+   "tokens": 245,
+   "strongTagged": 245,
+   "versesCovered": 13,
+   "appVerses": 13,
+   "rawBytes": 8010,
+   "gzipBytes": 3003
+  },
+  "3JN": {
+   "lang": "g",
+   "tokens": 219,
+   "strongTagged": 219,
+   "versesCovered": 15,
+   "appVerses": 15,
+   "rawBytes": 8444,
+   "gzipBytes": 3199
+  },
+  "JUD": {
+   "lang": "g",
+   "tokens": 459,
+   "strongTagged": 458,
+   "versesCovered": 25,
+   "appVerses": 25,
+   "rawBytes": 17233,
+   "gzipBytes": 6259
+  },
+  "REV": {
+   "lang": "g",
+   "tokens": 9833,
+   "strongTagged": 9762,
+   "versesCovered": 405,
+   "appVerses": 404,
+   "rawBytes": 182456,
+   "gzipBytes": 47801
+  }
+ },
+ "appVersesWithoutOriginal": [
+  "NEH 7:68",
+  "MAT 17:21",
+  "MAT 18:11",
+  "MAT 23:14",
+  "MRK 7:16",
+  "MRK 9:44",
+  "MRK 9:46",
+  "MRK 11:26",
+  "MRK 15:28",
+  "LUK 17:36",
+  "LUK 23:17",
+  "JHN 5:4",
+  "JHN 7:53",
+  "JHN 8:1",
+  "JHN 8:2",
+  "JHN 8:3",
+  "JHN 8:4",
+  "JHN 8:5",
+  "JHN 8:6",
+  "JHN 8:7",
+  "JHN 8:8",
+  "JHN 8:9",
+  "JHN 8:10",
+  "JHN 8:11",
+  "ACT 8:37",
+  "ACT 15:34",
+  "ACT 19:41",
+  "ACT 24:7",
+  "ACT 28:29",
+  "ROM 16:25",
+  "ROM 16:26",
+  "ROM 16:27",
+  "2CO 13:14",
+  "1TI 6:22"
+ ],
+ "originalVersesBeyondApp": [
+  "REV 12:18"
+ ],
+ "limits": [
+  "Hebrew words that are only a preposition prefix with a pronominal suffix (e.g. לוֹ) have no Strong number in OSHB and are shown without one.",
+  "Greek Strong numbers are assigned by lemma matching, not present in MorphGNT; unmapped lemmas are shown without a number.",
+  "30 app verses are absent from the SBLGNT text (e.g. John 7:53-8:11, Romans 16:25-27) and Neh 7:68 is absent from WLC; they have no original-language words here. ACT 19:41, 2CO 13:14 and 1TI 6:22 are numbering merges: their words stand inside the previous SBLGNT verse. See appVersesWithoutOriginal (34 total).",
+  "Revelation 12:18 exists in SBLGNT beyond the app numbering; see originalVersesBeyondApp.",
+  "Qere readings are not included; the WLC ketiv main text is shown.",
+  "Pronunciation shown is for the dictionary (lemma) form from Strong's, not for each inflected surface form."
+ ]
+}
