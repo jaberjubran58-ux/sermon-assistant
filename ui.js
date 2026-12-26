@@ -507,26 +507,144 @@ function enhancePlan(app){
 }
 
 function enhanceBank(app){
+ // كل قسم فرعي في البنك شاشة مستقلة: إضافة، بحث، كل موضوع، كل المواد، وكل مادة.
  const cards=[...app.children].filter(n=>n.classList&&n.classList.contains("card"));
  const addCard=cards.find(c=>titleOf(c,"").includes("أضف مادة"));
- if(addCard){
-  const menu=makeMenu("بنك المقدمات والأمثلة");
-  addCard.before(menu);
-  sectionButton(menu,"➕ أضف مادة من عندك",addCard,"bank-add");
- }
+ const searchCard=cards.find(c=>c.querySelector("#bankQ"));
  const list=app.querySelector("#bankList");
+ const items=[];
  if(list){
   [...list.children].forEach((card,idx)=>{
    if(!card.classList.contains("card"))return;
    const badges=[...card.querySelectorAll(".badge")].map(x=>cleanText(x.textContent)).join(" · ");
-   const text=cleanText(card.querySelector("p")?.textContent).slice(0,110);
+   const topic=cleanText(card.querySelector(".badge.conf")?.textContent);
+   const kind=cleanText(card.querySelector(".badge:not(.conf)")?.textContent);
+   const text=cleanText(card.querySelector("p")?.textContent);
    const holder=document.createElement("div");holder.appendChild(card);
-   const b=launcher((badges?badges+" — ":"")+text,()=>{
-    window.openScreen(badges||"مادة من البنك",holder,null,{key:"bank-item:"+idx,returnOnRender:true});
-   },"filebtn");
-   b.dataset.bankitem=card.dataset.bankitem||"";
-   list.appendChild(b);
+   items.push({idx,badges,topic,kind,text,holder,
+    search:card.dataset.bankitem||""});
   });
+  list.remove();
+ }
+ const itemButton=(it)=>{
+  const b=launcher((it.badges?it.badges+" — ":"")+it.text.slice(0,110),()=>{
+   window.openScreen(it.badges||"مادة من البنك",it.holder,null,
+    {key:"bank-item:"+it.idx,returnOnRender:true});
+  },"filebtn");
+  b.dataset.bankitem=it.search;
+  return b;
+ };
+ const itemsBox=(subset)=>{
+  const box=document.createElement("div");
+  const note=document.createElement("p");note.className="menu-note";
+  note.textContent=subset.length+" مادة — اضغط أي مادة لتفتح وحدها في شاشة مستقلة.";
+  box.appendChild(note);
+  subset.forEach(it=>box.appendChild(itemButton(it)));
+  return box;
+ };
+ const topics=[...new Set(items.map(x=>x.topic).filter(Boolean))];
+ const kinds=[...new Set(items.map(x=>x.kind).filter(Boolean))];
+ const openTopic=(topic)=>{
+  window.openScreen("موضوع: "+topic,itemsBox(items.filter(x=>x.topic===topic)),null,
+   {key:"bank-topic:"+topic,returnOnRender:true});
+ };
+ const menu=makeMenu("بنك المقدمات والأمثلة");
+ const anchor=addCard||searchCard||app.querySelector("h1");
+ if(anchor)anchor.after(menu);else app.appendChild(menu);
+ if(addCard)sectionButton(menu,"➕ أضف مادة من عندك",addCard,"bank-add");
+ // بحث مستقل بنتائجه، وكل نتيجة تفتح مادتها وحدها
+ const searchBox=document.createElement("div");
+ const searchInput=document.createElement("input");
+ searchInput.id="bankQ";searchInput.type="search";
+ searchInput.placeholder="ابحث بالموضوع أو الكلمة...";
+ searchInput.setAttribute("aria-label","بحث في بنك المقدمات والأمثلة");
+ const results=document.createElement("div");
+ const renderResults=()=>{
+  const q=(typeof norm==="function"?norm(searchInput.value):searchInput.value.trim());
+  const subset=q?items.filter(x=>x.search.includes(q)):items;
+  results.replaceChildren(itemsBox(subset));
+ };
+ searchInput.oninput=renderResults;
+ renderResults();
+ searchBox.append(searchInput,results);
+ if(searchCard)searchCard.remove();
+ menu.appendChild(launcher("🔍 ابحث في البنك",()=>{
+  window.openScreen("بحث في البنك",searchBox,null,{key:"bank-search",returnOnRender:true});
+ }));
+ kinds.forEach(kind=>{
+  const kindLabel=kind==="مقدمة"?"مقدمات":kind==="مثال"?"أمثلة":kind;
+  menu.appendChild(launcher("🗂️ "+kindLabel+" البنك ("+items.filter(x=>x.kind===kind).length+")",()=>{
+   window.openScreen(kindLabel+" البنك",itemsBox(items.filter(x=>x.kind===kind)),null,
+    {key:"bank-kind:"+kind,returnOnRender:true});
+  }));
+ });
+ const topicsHead=document.createElement("h2");
+ topicsHead.textContent="المواضيع — كل موضوع شاشة مستقلة";
+ menu.appendChild(topicsHead);
+ topics.forEach(topic=>{
+  menu.appendChild(launcher("📌 "+topic+" ("+items.filter(x=>x.topic===topic).length+")",
+   ()=>openTopic(topic)));
+ });
+ menu.appendChild(launcher("📚 كل مواد البنك ("+items.length+")",()=>{
+  window.openScreen("كل مواد البنك",itemsBox(items),null,
+   {key:"bank-all",returnOnRender:true});
+ }));
+}
+
+function enhancePlaces(app){
+ const cards=[...app.children].filter(n=>n.classList&&n.classList.contains("card"));
+ if(cards.length<2)return;
+ const menu=makeMenu("أقسام الأماكن الكتابية");
+ cards[0].before(menu);
+ cards.forEach((card,idx)=>{
+  const t=card.querySelector("#placeMap")?"🗺️ الخريطة التفاعلية":titleOf(card,"قسم "+(idx+1));
+  sectionButton(menu,t,card,"places:"+idx+":"+t);
+ });
+}
+function enhanceBooks(app){
+ const list=app.querySelector("#blist");
+ if(!list)return;
+ const groups=[];
+ let cur=null;
+ [...list.children].forEach(n=>{
+  if(n.tagName==="H2"){cur={title:cleanText(n.textContent),nodes:[n]};groups.push(cur);}
+  else if(cur)cur.nodes.push(n);
+ });
+ if(groups.length<2)return;
+ const menu=makeMenu("أقسام خلفيات الأسفار");
+ list.before(menu);
+ groups.forEach((g,idx)=>{
+  const box=document.createElement("div");
+  g.nodes.forEach(n=>box.appendChild(n));
+  menu.appendChild(launcher("📖 "+g.title+" ("+(g.nodes.length-1)+" سفرًا)",()=>{
+   window.openScreen(g.title,box,null,{key:"books-group:"+idx,returnOnRender:true});
+  }));
+ });
+ list.remove();
+ const searchInput=app.querySelector("#bf");
+ if(searchInput){
+  const allButtons=groups.flatMap(g=>g.nodes.filter(n=>n.dataset&&n.dataset.book));
+  const box=document.createElement("div");
+  const input=document.createElement("input");
+  input.type="search";input.placeholder="صفِّ الأسفار بالاسم أو الموضوع...";
+  input.setAttribute("aria-label","بحث في خلفيات الأسفار");
+  const results=document.createElement("div");
+  const renderResults=()=>{
+   const q=(typeof norm==="function"?norm(input.value):input.value.trim());
+   results.replaceChildren();
+   allButtons.filter(b=>!q||(typeof norm==="function"?norm(b.textContent):b.textContent).includes(q))
+    .forEach(b=>{
+     const item=launcher(cleanText(b.textContent),()=>b.click());
+     results.appendChild(item);
+    });
+   if(!results.children.length)results.innerHTML='<p class="mut">لا سفر مطابقًا لبحثك.</p>';
+  };
+  input.oninput=renderResults;renderResults();
+  box.append(input,results);
+  searchInput.remove();
+  menu.prepend(launcher("🔍 ابحث في الأسفار",()=>{
+   window.openScreen("بحث في خلفيات الأسفار",box,null,{key:"books-search",returnOnRender:true});
+  }));
  }
 }
 
@@ -550,6 +668,7 @@ function buttonifyTimelineBig(scope){
  });
 }
 
+window.__buttonifyTimelineBig=buttonifyTimelineBig;
 window.__enhanceScreen=function(entry,app,mode){
  if(!app)return;
  const footer=document.querySelector("footer.about-app");
@@ -562,8 +681,8 @@ window.__enhanceScreen=function(entry,app,mode){
  if(marker&&marker.dataset)marker.dataset.uiEnhanced=entry.key;
  enhanceA11y(app);
  if(entry.kind==="state"){
-  if(!entry.root)app.querySelectorAll(".mainnav").forEach(n=>n.remove());
-  if(entry.root&&(state.view==="home"||state.view==="study"))menuifyRoot(app,entry);
+  if(!entry.root&&!entry.isRootView)app.querySelectorAll(".mainnav").forEach(n=>n.remove());
+  if((entry.root||entry.isRootView)&&(state.view==="home"||state.view==="study"))menuifyRoot(app,entry);
   else if(state.view==="file")enhanceFile(app,entry);
   else if(state.view==="bookStudy")enhanceBookStudy(app);
   else if(state.view==="passageStudy")menuifyCards(app,"أقسام دراسة المقطع");
@@ -572,6 +691,8 @@ window.__enhanceScreen=function(entry,app,mode){
   else if(state.view==="chapter")menuifyCards(app,"خرائط الإصحاحات");
   else if(state.view==="plan")enhancePlan(app);
   else if(state.view==="bank")enhanceBank(app);
+  else if(state.view==="places")enhancePlaces(app);
+  else if(state.view==="books")enhanceBooks(app);
  }
  if(entry.kind==="direct"||["compare","chrono","timelineBig","variants"].includes(state.view)){
   app.querySelectorAll(".mainnav,.tabs").forEach(n=>{

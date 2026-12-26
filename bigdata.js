@@ -318,7 +318,8 @@ offlineCoreFiles=function(){
 const _renderStudyBig=renderStudy;
 renderStudy=async function(app){
  await _renderStudyBig(app);
- const card=document.createElement("div");
+ app.querySelectorAll("[data-study-counts]").forEach(n=>n.remove());
+ const card=document.createElement("div");card.dataset.studyCounts="1";
  card.className="card";
  card.innerHTML=`<h2>غنى الدراسة بالأعداد الحقيقية</h2>
  <p>🔗 <b class="gold">${BIG_COUNTS.xrefs.toLocaleString("ar")}</b> شاهداً متقاطعاً لكل آية في دراسة المقطع وتبويب الشواهد.<br>

@@ -14,7 +14,8 @@ render=async function(){
 const _renderStudyAll=renderStudy;
 renderStudy=async function(app){
  await _renderStudyAll(app);
- const card=document.createElement("div");
+ app.querySelectorAll("[data-study-deep]").forEach(n=>n.remove());
+ const card=document.createElement("div");card.dataset.studyDeep="1";
  card.className="card";
  card.innerHTML=`<h2>دراسة أعمق — اكتملت الأقسام</h2>
  <button class="filebtn" data-goall="orig">🔡 كلمة بكلمة وبحث جذري ونحوي — النص الأصلي موسوماً صرفياً</button>

@@ -734,78 +734,230 @@ doSearch=async function(raw){
  wireStudyLinks(out);
 };
 
-/* ---------- بحث بالشاهد الصوتي ---------- */
-const AR_NUM={"صفر":0,"واحد":1,"واحدة":1,"اثنان":2,"اثنين":2,"اتنين":2,"اثنتان":2,"ثلاثة":3,"تلاتة":3,"ثلاث":3,
-"أربعة":4,"اربعة":4,"أربع":4,"خمسة":5,"خمس":5,"ستة":6,"ست":6,"سبعة":7,"سبع":7,"ثمانية":8,"ثماني":8,"تمانية":8,
-"تسعة":9,"تسع":9,"عشرة":10,"عشر":10,"أحد":11,"إحدى":11,"اثنا":12,"اثني":12,"عشرون":20,"عشرين":20,
-"ثلاثون":30,"تلاتين":30,"أربعون":40,"اربعين":40,"خمسون":50,"خمسين":50,"ستون":60,"ستين":60,"سبعون":70,"سبعين":70,
-"ثمانون":80,"تمانين":80,"تسعون":90,"تسعين":90,"مئة":100,"مائة":100,"مية":100};
-const AR_NUM_N={};for(const k in AR_NUM)AR_NUM_N[norm(k)]=AR_NUM[k];
-function parseArabicNumberWords(words){
- let cur=0,used=0;
- for(const w0 of words){const raw=norm(w0);
-  const w=AR_NUM_N[raw]!==undefined?raw:raw.replace(/^و/,"");
-  if(used===0){
-   if(AR_NUM_N[w]===undefined)break;
-   cur=AR_NUM_N[w];used++;continue;}
-  // عدد مركب فقط: أحد عشر / ثلاثة وعشرون — غير ذلك الرقم التالي عدد جديد
-  if(w==="عشر"&&cur>=1&&cur<=9){cur+=10;used++;break;}
-  if(raw.startsWith("و")&&AR_NUM_N[w]>=20&&cur>=1&&cur<=9){cur+=AR_NUM_N[w];used++;break;}
-  break;}
- return used?{value:cur,used}:null;
+/* ---------- بحث بالشاهد الصوتي/المكتوب ---------- */
+// محلل شواهد واسع: أسماء الأسفار الـ66 بصيغها الشائعة والمختصرة والبديلة إملائيًا،
+// أرقام عربية ومشرقية ومكتوبة بالحروف، وترتيبات (إصحاح/فصل/آية/عدد) وفواصل مختلفة.
+const AR_NUM={"صفر":0,"واحد":1,"واحدة":1,"احد":1,"إحدى":1,"اثنان":2,"اثنين":2,"اتنين":2,"اثنتان":2,"اثنتين":2,"تنين":2,"ثلاثة":3,"تلاتة":3,"ثلاث":3,"تلات":3,
+"أربعة":4,"اربعة":4,"أربع":4,"اربع":4,"خمسة":5,"خمس":5,"ستة":6,"ست":6,"سبعة":7,"سبع":7,"ثمانية":8,"ثماني":8,"تمانية":8,"تماني":8,
+"تسعة":9,"تسع":9,"عشرة":10,"عشر":10,"اثنا":12,"اثني":12,"عشرون":20,"عشرين":20,
+"ثلاثون":30,"ثلاثين":30,"تلاتين":30,"أربعون":40,"أربعين":40,"اربعين":40,"خمسون":50,"خمسين":50,"ستون":60,"ستين":60,"سبعون":70,"سبعين":70,
+"ثمانون":80,"ثمانين":80,"تمانين":80,"تسعون":90,"تسعين":90,"مئة":100,"مائة":100,"مية":100,"ميه":100};
+const AR_ORD={"الأول":1,"الأولى":1,"الاول":1,"الاولى":1,"أول":1,"اولى":1,"الثاني":2,"الثانية":2,"ثاني":2,"ثانية":2,
+"الثالث":3,"الثالثة":3,"ثالث":3,"ثالثة":3,"الرابع":4,"الرابعة":4,"رابع":4,"رابعة":4,"الخامس":5,"الخامسة":5,"خامس":5,"خامسة":5,
+"السادس":6,"السادسة":6,"سادس":6,"سادسة":6,"السابع":7,"السابعة":7,"سابع":7,"سابعة":7,"الثامن":8,"الثامنة":8,"ثامن":8,"ثامنة":8,
+"التاسع":9,"التاسعة":9,"تاسع":9,"تاسعة":9,"العاشر":10,"العاشرة":10,"عاشر":10,"عاشرة":10};
+function refNorm(s){
+ return String(s||"")
+  .replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d))
+  .replace(/[۰-۹]/g,d=>"۰۱۲۳۴۵۶۷۸۹".indexOf(d))
+  .replace(/[ً-ٰٟ]/g,"").replace(/ٱ/g,"ا").replace(/[إأآ]/g,"ا")
+  .replace(/ة/g,"ه").replace(/ى/g,"ي").replace(/ؤ/g,"و").replace(/ئ/g,"ي")
+  .replace(/ـ/g,"").toLowerCase().trim();
 }
+const AR_NUM_N={},AR_ORD_N={};
+for(const k in AR_NUM)AR_NUM_N[refNorm(k)]=AR_NUM[k];
+for(const k in AR_ORD)AR_ORD_N[refNorm(k)]=AR_ORD[k];
+function refTokens(text){
+ return refNorm(text).replace(/[:：،,؛;.\/\\|()\[\]{}«»"“”'’\-–—_+=<>]/g," ").split(/\s+/).filter(Boolean);
+}
+function parseArabicNumberWords(words){
+ // يقرأ عددًا واحدًا من بداية words: أحد عشر / ثلاثة وعشرون / مئة وخمسون / الرابع...
+ const toks=words.map(w=>refNorm(w));
+ const val=t=>AR_NUM_N[t]!==undefined?AR_NUM_N[t]:(AR_ORD_N[t]!==undefined?AR_ORD_N[t]:undefined);
+ if(!toks.length)return null;
+ let i=0,cur=val(toks[0]);
+ if(cur===undefined&&toks[0].startsWith("و")&&toks[0].length>1){cur=val(toks[0].slice(1));}
+ if(cur===undefined)return null;
+ i=1;
+ // أحد عشر / اثنا عشر / ثلاثة عشر ... تسعة عشر
+ if(cur>=1&&cur<=9&&toks[i]==="عشر"){return {value:cur+10,used:i+1};}
+ if(cur===12&&toks[i]==="عشر"){return {value:12,used:i+1};}
+ // ثلاثة وعشرون / واحد وعشرون / مئة وخمسون / مئة وواحد
+ const nextRaw=toks[i]||"";
+ const hasW=nextRaw==="و"||nextRaw.startsWith("و");
+ const nextTok=nextRaw==="و"?(toks[i+1]||""):(nextRaw.startsWith("و")?nextRaw.slice(1):nextRaw);
+ const nextVal=val(nextTok);
+ if(hasW&&nextVal!==undefined&&cur>=1&&cur<=9&&nextVal>=20&&nextVal<100&&nextVal%10===0){
+  return {value:cur+nextVal,used:i+(nextRaw==="و"?2:1)};}
+ if(hasW&&nextVal!==undefined&&cur===100&&nextVal>=1&&nextVal<100){
+  // مئة وخمسون=150، مئة وواحد=101، مئة وثلاثة وعشرون=123
+  const rest=parseArabicNumberWords(words.slice(i+(nextRaw==="و"?1:0)).map((w,j)=>j===0&&nextRaw!=="و"?nextTok:w));
+  if(rest&&rest.value<100)return {value:100+rest.value,used:i+(nextRaw==="و"?1:0)+rest.used};
+  return {value:100+nextVal,used:i+(nextRaw==="و"?2:1)};}
+ return {value:cur,used:i};
+}
+// أسماء بديلة لكل سفر: الشائع والمختصر والبديل إملائيًا وما يخطئ فيه التعرف الصوتي
+const REF_ALIASES={
+GEN:["التكوين","تكوين","سفر التكوين"],EXO:["الخروج","خروج","سفر الخروج"],
+LEV:["اللاويين","لاويين","لاوين","الاويين"],NUM:["العدد","عدد","سفر العدد"],
+DEU:["التثنية","تثنية","تثنيه"],JOS:["يشوع","سفر يشوع"],
+JDG:["القضاة","قضاة","قضاه"],RUT:["راعوث","راعوت"],
+"1SA":["صموئيل الأول","صموئيل الاول","1 صموئيل","الأول صموئيل","صموئيل"],
+"2SA":["صموئيل الثاني","2 صموئيل","الثاني صموئيل"],
+"1KI":["الملوك الأول","الملوك الاول","1 الملوك","ملوك الأول"],
+"2KI":["الملوك الثاني","2 الملوك","ملوك الثاني"],
+"1CH":["أخبار الأيام الأول","اخبار الايام الاول","1 أخبار الأيام","الأخبار الأول","أخبار الأول"],
+"2CH":["أخبار الأيام الثاني","اخبار الايام الثاني","2 أخبار الأيام","الأخبار الثاني","أخبار الثاني"],
+EZR:["عزرا"],NEH:["نحميا","نحميه"],EST:["أستير","استير","استر"],
+JOB:["أيوب","ايوب"],PSA:["المزامير","مزامير","المزمور","مزمور","مزמור","مزامير داود"],
+PRO:["الأمثال","أمثال","امثال"],ECC:["الجامعة","جامعة","جامعه"],
+SNG:["نشيد الأنشاد","نشيد الانشاد","النشيد","نشيد","أنشاد","انشاد"],
+ISA:["إشعياء","اشعياء","أشعياء","اشعيا","إشعيا"],JER:["إرميا","ارميا","أرميا"],
+LAM:["مراثي إرميا","مراثي ارميا","المراثي","مراثي"],EZK:["حزقيال","حزقياء"],
+DAN:["دانيال","دانيآل"],HOS:["هوشع"],JOL:["يوئيل","يوييل","يويل"],
+AMO:["عاموس"],OBA:["عوبديا","عوبديه"],JON:["يونان"],MIC:["ميخا"],
+NAM:["ناحوم"],HAB:["حبقوق"],ZEP:["صفنيا","صفنيه"],HAG:["حجي","حجاي"],
+ZEC:["زكريا","زكريه"],MAL:["ملاخي"],
+MAT:["إنجيل متى","انجيل متى","متى","متي"],MRK:["إنجيل مرقس","انجيل مرقس","مرقس"],
+LUK:["إنجيل لوقا","انجيل لوقا","لوقا"],
+JHN:["إنجيل يوحنا","انجيل يوحنا","يوحنا"],
+ACT:["أعمال الرسل","اعمال الرسل","الأعمال","اعمال","أعمال"],
+ROM:["رومية","روميه","روما","أهل رومية","اهل روميه","رسالة رومية","رساله روميه"],
+"1CO":["كورنثوس الأولى","كورنثوس الاولى","1 كورنثوس","الأولى كورنثوس","أهل كورنثوس الأولى","كورنثوس","كورنتوس","كورنثس"],
+"2CO":["كورنثوس الثانية","كورنثوس الثانيه","2 كورنثوس","الثانية كورنثوس","أهل كورنثوس الثانية"],
+GAL:["غلاطية","غلاطيه","أهل غلاطية"],EPH:["أفسس","افسس","أهل أفسس"],
+PHP:["فيلبي","فيليبي","فيلبيين","فيليبى","فليبي","أهل فيلبي","رسالة فيلبي"],
+COL:["كولوسي","كولوسيين","أهل كولوسي","كولوس"],
+"1TH":["تسالونيكي الأولى","تسالونيكي الاولى","1 تسالونيكي","تسالونيكي","تسالونيك"],
+"2TH":["تسالونيكي الثانية","تسالونيكي الثانيه","2 تسالونيكي"],
+"1TI":["تيموثاوس الأولى","تيموثاوس الاولى","1 تيموثاوس","تيموثاوس","تيموثاوث"],
+"2TI":["تيموثاوس الثانية","تيموثاوس الثانيه","2 تيموثاوس"],
+TIT:["تيطس","تيتس"],PHM:["فليمون"],
+HEB:["العبرانيين","عبرانيين","عبرانيون","الرسالة إلى العبرانيين","رسالة العبرانيين"],
+JAS:["رسالة يعقوب","يعقوب"],
+"1PE":["بطرس الأولى","بطرس الاولى","1 بطرس","رسالة بطرس الأولى","بطرس"],
+"2PE":["بطرس الثانية","بطرس الثانيه","2 بطرس","رسالة بطرس الثانية"],
+"1JN":["يوحنا الأولى","يوحنا الاولى","1 يوحنا","رسالة يوحنا الأولى","رساله يوحنا الاولى"],
+"2JN":["يوحنا الثانية","يوحنا الثانيه","2 يوحنا","رسالة يوحنا الثانية"],
+"3JN":["يوحنا الثالثة","يوحنا الثالثه","3 يوحنا","رسالة يوحنا الثالثة"],
+JUD:["رسالة يهوذا","يهوذا"],
+REV:["رؤيا يوحنا اللاهوتي","رؤيا يوحنا","رويا يوحنا","سفر الرؤيا","الرؤيا","رؤيا","رويا","الرؤيه"]
+};
+let _refAliasIndex=null;
+function refAliasIndex(){
+ if(_refAliasIndex)return _refAliasIndex;
+ const idx=[];
+ for(const code in REF_ALIASES)for(const a of REF_ALIASES[code]){
+  const toks=refTokens(a);if(toks.length)idx.push({code,toks,len:toks.length,chars:toks.join(" ").length});}
+ // الأطول أولًا حتى تسبق «يوحنا الأولى» على «يوحنا» و«نشيد الأنشاد» على «نشيد»
+ idx.sort((x,y)=>y.len-x.len||y.chars-x.chars);
+ return _refAliasIndex=idx;
+}
+function refBookDisplay(code){
+ const b=typeof bookByCode==="function"?bookByCode(code):null;
+ if(!b)return code;
+ // اسم قصير مألوف من أول اسم بديل واضح
+ const a=(REF_ALIASES[code]||[])[0];
+ return a||shortName(b);
+}
+function refEditDist(a,b){
+ const m=a.length,n=b.length;if(Math.abs(m-n)>3)return 99;
+ const d=Array.from({length:m+1},(_,i)=>[i,...Array(n).fill(0)]);
+ for(let j=0;j<=n;j++)d[0][j]=j;
+ for(let i=1;i<=m;i++)for(let j=1;j<=n;j++)
+  d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));
+ return d[m][n];
+}
+function refSuggestBook(toks){
+ // أقرب اسم سفر لما قيل/كُتب، عند عدم الفهم
+ let best=null,bestScore=1e9;
+ const cand=toks.filter(t=>!/^\d+$/.test(t)&&AR_NUM_N[t]===undefined&&AR_ORD_N[t]===undefined);
+ for(const e of refAliasIndex()){
+  for(const t of cand){
+   const joined=e.toks.join(" ");
+   const score=Math.min(refEditDist(t,e.toks[e.toks.length-1]),refEditDist(cand.join(" "),joined));
+   if(score<bestScore){bestScore=score;best=e.code;}
+  }
+ }
+ return bestScore<=2?best:null;
+}
+const REF_FILLER=new Set(["اصحاح","الاصحاح","فصل","الفصل","ايه","الايه","آيه","عدد","العدد","رقم","من","الى","حتى","سفر","رساله","انجيل","في","عند","باب","الباب"]);
 async function parseVoiceRef(text){
  await loadBooks();
- const clean=String(text||"").replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d));
- const nq=norm(clean);
- let bk=null,best=0;
- for(const b of books){const name=norm(shortName(b));
-  if(nq.includes(name)&&name.length>best){bk=b;best=name.length;}}
- if(!bk){const aliases={"روميه":"ROM","مزمور":"PSA","مزמור":"PSA","يوحنا":"JHN","تكوين":"GEN","متى":"MAT","لوقا":"LUK","اعمال":"ACT","كورنثوس":"1CO","عبرانيين":"HEB","رؤيا":"REV","اشعياء":"ISA","امثال":"PRO"};
-  for(const [a,c] of Object.entries(aliases))if(nq.includes(a)){bk=bookByCode(c);break;}}
- if(!bk)return null;
- const digits=clean.match(/\d+/g);
- let ch=null,from=null,to=null;
- if(digits&&digits.length>=2){ch=+digits[0];from=+digits[1];to=digits[2]?+digits[2]:from;}
- else{
-  const words=clean.split(/\s+/);
-  const nums=[];
-  for(let i=0;i<words.length&&nums.length<3;i++){
-   const p=parseArabicNumberWords(words.slice(i));
-   if(p&&p.value>0){nums.push(p.value);i+=p.used-1;}}
-  if(nums.length>=2){ch=nums[0];from=nums[1];to=nums[2]||from;}
+ const raw=String(text||"").trim();
+ const toks=refTokens(raw);
+ const heard=raw?("سمعت/قرأت: «"+raw+"». "):"";
+ if(!toks.length)return {error:"لم أسمع/أقرأ شاهدًا بعد؛ قل أو اكتب مثل: فيلبي 4: 7، أو رومية عشرة تسعة."};
+ // مطابقة اسم السفر: أطول اسم بديل يظهر في الكلام، وعند التساوي الأبكر
+ let match=null;
+ for(const e of refAliasIndex()){
+  for(let i=0;i+e.len<=toks.length;i++){
+   let ok=true;for(let j=0;j<e.len;j++)if(toks[i+j]!==e.toks[j]){ok=false;break;}
+   if(ok){if(!match||e.len>match.len||(e.len===match.len&&e.chars>match.chars)||
+        (e.len===match.len&&e.chars===match.chars&&i<match.at))match={code:e.code,at:i,len:e.len,chars:e.chars};}
+  }
+  if(match&&match.len===e.len&&e.len>=3)break;
  }
- if(!ch||!from)return null;
+ const rest=toks.filter((_,i)=>!match||i<match.at||i>=match.at+match.len);
+ // استخراج الأعداد: أرقام أو كلمات، مع تجاهل كلمات الترتيب (إصحاح/آية/عدد...)
+ const nums=[];
+ for(let i=0;i<rest.length&&nums.length<3;i++){
+  const t=rest[i];
+  if(/^\d+$/.test(t)){nums.push(+t);continue;}
+  if(REF_FILLER.has(t))continue;
+  const p=parseArabicNumberWords(rest.slice(i));
+  if(p&&p.value>0){nums.push(p.value);i+=p.used-1;}
+ }
+ if(!match){
+  const sug=refSuggestBook(toks);
+  const sugTxt=sug?("أقرب شاهد محتمل: "+refBookDisplay(sug)+(nums.length>=2?(" "+nums[0]+": "+nums[1]):nums.length===1?(" "+nums[0]):" 1: 1")+" — إن كان هو المقصود اكتبه أو قله بهذه الصيغة."):"جرّب مثل: فيلبي 4: 7، أو رومية عشرة تسعة، أو مزمور ٢٣: ١.";
+  return {error:heard+"لم أتعرّف على اسم السفر. "+sugTxt};
+ }
+ const bk=bookByCode(match.code);
+ const name=refBookDisplay(match.code);
+ if(!nums.length)return {error:heard+"فهمت السفر «"+name+"» لكن لم أسمع رقم الإصحاح والآية؛ قل مثل: "+name+" 1: 1."};
+ let ch,from,to;
+ if(bk.chapters===1&&nums.length===1){ch=1;from=nums[0];to=from;}
+ else{ch=nums[0];from=nums.length>=2?nums[1]:1;to=nums.length>=3?nums[2]:(nums.length>=2?from:null);}
+ if(ch<1||ch>bk.chapters){
+  const near=Math.min(Math.max(ch,1),bk.chapters);
+  return {error:heard+"سفر "+name+" فيه "+bk.chapters+(bk.chapters===1?" إصحاح واحد":bk.chapters===2?" إصحاحان":" إصحاحات")+" فقط، فلا يوجد إصحاح "+ch+". أقرب شاهد محتمل: "+name+" "+near+": "+(from||1)+"."};
+ }
  const data=await loadBook(bk.code),n=(data[ch-1]||[]).length;
- if(ch<1||ch>bk.chapters||from<1||from>n)return null;
- to=Math.min(Math.max(to||from,from),n);
+ if(from<1||from>n){
+  const near=Math.min(Math.max(from,1),n);
+  return {error:heard+name+" "+ch+" فيه "+n+" آية فقط، فلا توجد آية "+from+". أقرب شاهد محتمل: "+name+" "+ch+": "+near+"."};
+ }
+ if(to===null)to=n; // إصحاح كامل عند ذكر رقمه وحده
+ to=Math.min(Math.max(to,from),n);
  return {code:bk.code,ch,from,to};
 }
 function voiceRefHtml(){
  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
  return `<div class="card"><h2>🎤 بحث بالشاهد الصوتي</h2>
- <p class="mut">قل أو اكتب الشاهد: «رومية عشرة تسعة» أو «رومية 10: 9» أو «مزمور ثلاثة وعشرون واحد»، فيفتح النص ودراسته.${SR?" سيطلب المتصفح إذن الميكروفون أول مرة؛ اضغط «سماح».":" التعرف الصوتي غير متاح في هذا المتصفح، فاستخدم الكتابة أو افتح التطبيق في Chrome."}</p>
- <div class="row"><input id="voiceRefQ" placeholder="رومية عشرة تسعة">
+ <p class="mut">قل أو اكتب الشاهد: «فيلبي 4: 7» أو «رومية عشرة تسعة» أو «مزمور ٢٣: ١» أو «يوحنا الأولى 4: 8»، فيفتح النص ودراسته.${SR?" سيطلب المتصفح إذن الميكروفون أول مرة؛ اضغط «سماح».":" التعرف الصوتي غير متاح في هذا المتصفح، فاستخدم الكتابة أو افتح التطبيق في Chrome."}</p>
+ <div class="row"><input id="voiceRefQ" placeholder="فيلبي 4: 7">
  ${SR?'<button id="voiceRefBtn" class="primary" style="flex:0 0 auto">🎤 تحدّث</button>':""}</div>
  <button id="voiceRefGo">افتح النص ودراسته</button>
  <div id="voiceRefMsg" class="mut" aria-live="polite"></div></div>`;
 }
 let _voiceRec=null;
 function wireVoiceRef(){
+ const qEl=()=>$("#voiceRefQ");
  const msg=t=>{const m=$("#voiceRefMsg");if(m)m.textContent=t;};
+ let opening=false;
  const go=async()=>{
-  const q=$("#voiceRefQ").value;
-  const p=await parseVoiceRef(q);
-  if(!p){msg("لم أفهم الشاهد؛ جرّب: رومية عشرة تسعة، أو رومية 10: 9");return;}
-  saveLastPassage(p);state.passage=p;state.view="passageStudy";render();window.scrollTo(0,0);};
+  if(opening)return;
+  const q=qEl(),val=q?q.value.trim():"";
+  if(!val){msg("اكتب الشاهد أو اضغط «تحدّث» وقل الشاهد أولًا.");if(q)q.focus();return;}
+  opening=true;
+  try{
+   const p=await parseVoiceRef(val);
+   if(!p||p.error){msg(p&&p.error?p.error:("سمعت/قرأت: «"+val+"». لم أفهم الشاهد؛ جرّب: فيلبي 4: 7، أو رومية عشرة تسعة."));if(q)q.focus();return;}
+   saveLastPassage(p);state.passage=p;state.view="passageStudy";render();window.scrollTo(0,0);
+  }catch(e){
+   msg("سمعت/قرأت: «"+val+"»، لكن تعذّر فتح النص الآن؛ أعد الضغط على «افتح النص ودراسته» أو تحقق من الاتصال لتحميل بيانات السفر.");
+  }finally{opening=false;}
+ };
  const g=$("#voiceRefGo");if(g)g.onclick=go;
+ const q0=qEl();if(q0)q0.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();go();}});
  const b=$("#voiceRefBtn");
  if(!b)return;
  const errText=err=>{
   if(err==="not-allowed"||err==="service-not-allowed")return "رُفض إذن الميكروفون. الحل: أيقونة القفل/الإعدادات بجانب رابط الموقع في Chrome ← فعّل «الميكروفون»، ثم اضغط «تحدّث» من جديد. أو اكتب الشاهد في الخانة.";
   if(err==="no-speech")return "لم أسمع صوتًا؛ قرّب الهاتف وتكلّم بوضوح بعد ظهور «أستمع»، أو اكتب الشاهد.";
   if(err==="audio-capture")return "تعذّر الوصول للميكروفون؛ أغلق أي مكالمة/تسجيل آخر وتأكد أن الميكروفون غير مكتوم، ثم أعد المحاولة أو اكتب الشاهد.";
-  if(err==="network")return "التعرف الصوتي يحتاج إنترنت في هذا المتصفح؛ تحقق من الاتصال وأعد المحاولة، أو اكتب الشاهد.";
+  if(err==="network")return "تعذّر الوصول لخدمة التعرف الصوتي: التعرف في Chrome يحتاج إنترنت فعليًا يصل لخدمة Google، حتى لو بدا الاتصال يعمل. تحقق من الاتصال، وجرّب إيقاف VPN إن كان يعمل فقد يعيق خدمة التعرف، ثم أعد المحاولة، أو اكتب الشاهد في الخانة واضغط «افتح النص ودراسته».";
   if(err==="language-not-supported")return "لغة التعرف غير مدعومة هنا؛ جرّبنا بديلًا عربيًا آخر، وإن استمر اكتب الشاهد أو حدّث Chrome وخدمات الصوت من Google.";
   if(err==="aborted")return "أُوقف الاستماع؛ اضغط «تحدّث» للمحاولة من جديد أو اكتب الشاهد.";
   return "تعذّر التعرف الصوتي ("+err+")؛ أعد المحاولة أو اكتب الشاهد في الخانة.";
@@ -815,27 +967,53 @@ function wireVoiceRef(){
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
   if(!SR){msg("التعرف الصوتي غير متاح في هذا المتصفح؛ اكتب الشاهد أو افتح التطبيق في Chrome.");return;}
   if(!window.isSecureContext){msg("التعرف الصوتي يحتاج رابطًا آمنًا https؛ افتح رابط التطبيق الرسمي في Chrome، أو اكتب الشاهد.");return;}
-  const langs=["ar-SY","ar-SA","ar-EG","ar"];let li=0,got=false;
+  const langs=["ar-SY","ar-SA","ar-EG","ar"];let li=0,netRetries=0,heard="",settled=false,userStopped=false;
+  const keepHeard=async(text,final)=>{
+   text=String(text||"").trim();if(!text)return;
+   heard=text;const q=qEl();if(q)q.value=text; // لا يضيع ما سُمع أبدًا
+   if(final){settled=true;msg("سمعت: «"+text+"» — أفتح النص…");await go();}
+   else msg("🎤 أستمع… "+text);
+  };
   const start=()=>{
    const rec=new SR();_voiceRec=rec;
    rec.lang=langs[li];rec.interimResults=true;rec.maxAlternatives=3;rec.continuous=false;
-   b.textContent="■ أوقف الاستماع";msg("🎤 أستمع الآن… قل الشاهد، مثل: رومية عشرة تسعة");
-   rec.onresult=e=>{
-    let interim="",final="";
-    for(const r of e.results){if(r.isFinal)final+=r[0].transcript;else interim+=r[0].transcript;}
-    const q=$("#voiceRefQ");if(q)q.value=(final||interim).trim();
-    if(final.trim()){got=true;msg("سمعت: «"+final.trim()+"» — أفتح النص…");go();}
-    else if(interim.trim())msg("🎤 أستمع… "+interim.trim());
+   b.textContent="■ أوقف الاستماع";msg("🎤 أستمع الآن… قل الشاهد، مثل: فيليبي أربعة سبعة");
+   rec.onresult=async e=>{
+    // اجمع كل البدائل واختر أول بديل يُفهم شاهدًا، وإلا الأول
+    let interim="",finals=[];
+    for(const r of e.results){
+     if(r.isFinal){for(let i=0;i<r.length;i++)if(r[i]&&r[i].transcript)finals.push(r[i].transcript.trim());}
+     else if(r[0])interim+=r[0].transcript;
+    }
+    if(finals.length){
+     let chosen=finals[0];
+     for(const cand of finals){try{const p=await parseVoiceRef(cand);if(p&&!p.error){chosen=cand;break;}}catch(err){}}
+     await keepHeard(chosen,true);
+    }else if(interim.trim())await keepHeard(interim,false);
    };
-   rec.onerror=e=>{
+   rec.onerror=async e=>{
     if(e.error==="language-not-supported"&&li<langs.length-1){li++;_voiceRec=null;start();return;}
-    msg(errText(e.error));
+    if(heard){ // سمعنا نصًا قبل الخطأ: يبقى في الخانة ويُحلَّل ويُفتح إن فُهم
+     const q=qEl();if(q)q.value=heard;
+     if(!settled){settled=true;msg("سمعت: «"+heard+"» — أفتح النص…");await go();}
+     return;
+    }
+    if(e.error==="network"&&netRetries<2){
+     netRetries++;_voiceRec=null;
+     msg("انقطع الاتصال بخدمة التعرف؛ أعيد المحاولة تلقائيًا ("+netRetries+" من 2)… تكلّم من جديد عند ظهور «أستمع».");
+     setTimeout(()=>{if(!_voiceRec&&!settled)start();},700*netRetries);
+     return;
+    }
+    settled=true;msg(errText(e.error));
    };
-   rec.onend=()=>{if(_voiceRec===rec)_voiceRec=null;b.textContent="🎤 تحدّث";
-    if(!got&&$("#voiceRefMsg")&&$("#voiceRefMsg").textContent.startsWith("🎤 أستمع"))
-     msg("انتهى الاستماع دون شاهد واضح؛ اضغط «تحدّث» وحاول من جديد أو اكتب الشاهد.");};
+   rec.onend=()=>{
+    if(_voiceRec===rec)_voiceRec=null;b.textContent="🎤 تحدّث";
+    if(heard&&!settled){settled=true;const q=qEl();if(q)q.value=heard;go();return;}
+    if(!settled&&!heard&&$("#voiceRefMsg")&&$("#voiceRefMsg").textContent.startsWith("🎤 أستمع"))
+     msg("انتهى الاستماع دون شاهد واضح؛ اضغط «تحدّث» وحاول من جديد أو اكتب الشاهد.");
+   };
    try{rec.start();}
-   catch(e){_voiceRec=null;b.textContent="🎤 تحدّث";msg(errText("aborted"));}
+   catch(e){_voiceRec=null;b.textContent="🎤 تحدّث";if(!heard)msg(errText("aborted"));}
   };
   start();
  };
@@ -884,7 +1062,8 @@ renderHome=async function(app){
  if(mk)mk.addEventListener("click",saveSel);
  if(pv)pv.addEventListener("click",saveSel);
  const standalone=window.matchMedia("(display-mode: standalone)").matches||navigator.standalone;
- const extra=document.createElement("div");
+ app.querySelectorAll("[data-home-extra]").forEach(n=>n.remove());
+ const extra=document.createElement("div");extra.dataset.homeExtra="1";
  extra.innerHTML=`
  ${standalone?'<div class="card"><p class="gold">✅ التطبيق مثبّت ويعمل وحده على هاتفك.</p></div>'
  :`<div class="card"><h3>📲 تثبيت التطبيق</h3>
@@ -918,7 +1097,8 @@ const _renderStudy=renderStudy;
 renderStudy=async function(app){
  await _renderStudy(app);
  // البحث صريح بزر «ابحث» أو Enter حتى تفتح النتائج شاشة مستقلة لا أسفل الصفحة
- const extra=document.createElement("div");
+ app.querySelectorAll("[data-study-extra]").forEach(n=>n.remove());
+ const extra=document.createElement("div");extra.dataset.studyExtra="1";
  extra.innerHTML=voiceRefHtml()+
  `<div class="card"><h2>أقسام إضافية</h2>
  <button class="filebtn" id="goPlan2">🗓️ خطة القراءة والوعظ السنوية</button>

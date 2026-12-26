@@ -184,12 +184,17 @@ render=async function(){
   captureForm(current);current.stateSnapshot=clone(snap);
   await showEntry(current,"preserve");return;
  }
- if(await jumpToExisting(key))return;
+ // الذهاب إلى الرئيسية/الدراسة من داخل قسم: شاشة مستقلة جديدة بزر رجوع،
+ // لا قفزة تقطع المكدس وتضيّع مكان المستخدم.
+ const rootFromDetail=isRootState(snap)&&current&&(!current.root||current.key!==key);
+ if(!rootFromDetail&&await jumpToExisting(key))return;
  if(current&&current.kind==="custom"&&current.returnOnRender&&current.underlyingKey===key){
   const entry=makeStateEntry(snap);entry.scroll=current.returnScroll||0;
   commit(entry,true);await showEntry(entry,"restore");return;
  }
- const entry=makeStateEntry(snap);commit(entry);
+ const entry=makeStateEntry(snap);
+ if(rootFromDetail){entry.root=false;entry.isRootView=true;}
+ commit(entry);
  await showEntry(entry,"top");
 };
 

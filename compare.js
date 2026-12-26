@@ -321,15 +321,32 @@ async function renderTimelineBig(app) {
     wireCmpTabs(app);
   }
   app.querySelector("#tlBigQ").oninput = list;
+  // كل عصر/درجة ثقة قسم فرعي يفتح بشاشة مستقلة، لا تصفية أسفل الصفحة
+  const openFiltered = (title, key) => {
+    const events = filterTimeline(data.timeline, "", era, conf);
+    const html = `<div class="card"><p class="mut">${events.length} حدثاً — اضغط أي حدث لتفاصيله في شاشة مستقلة.</p>
+    <div id="tlBigList"><div class="tl">${events.map(e => `<div>
+      <b>${esc(e.date)}</b> <span class="badge ${e.conf === 0 ? "conf" : ""}">${CONF_LABELS[e.conf]}</span>
+      <span class="badge">${esc(e.era)}</span><br>${esc(e.title)}
+      ${e.code ? `<br><button data-cmpstudy="${e.code}|${e.ch}|1|3">ادرس ${esc(cmpBookName(e.code))} ${e.ch}</button>` : ""}
+    </div>`).join("")}</div></div></div>`;
+    if (typeof openScreen === "function")
+      openScreen(title, html, root => {
+        wireCmpTabs(root);
+        if (typeof window.__buttonifyTimelineBig === "function")
+          window.__buttonifyTimelineBig(root);
+      }, {key: key, returnOnRender: true});
+  };
   app.querySelectorAll("[data-tlera]").forEach(b => b.onclick = () => {
-    era = b.dataset.tlera;
+    era = b.dataset.tlera; conf = "";
     app.querySelectorAll("[data-tlera]").forEach(x => x.classList.toggle("on", x === b));
-    list();
+    openFiltered(era ? "عصر: " + era : "كل العصور", "timeline-era:" + (era || "all"));
   });
   app.querySelectorAll("[data-tlconf]").forEach(b => b.onclick = () => {
-    conf = b.dataset.tlconf;
+    conf = b.dataset.tlconf; era = "";
     app.querySelectorAll("[data-tlconf]").forEach(x => x.classList.toggle("on", x === b));
-    list();
+    openFiltered(conf === "" ? "كل درجات الثقة" : "ثقة: " + CONF_LABELS[+conf],
+      "timeline-conf:" + (conf || "all"));
   });
   list();
 }
