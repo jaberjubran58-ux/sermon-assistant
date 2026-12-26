@@ -7,7 +7,7 @@ const PROMPT_KEY="sermon-ai-system-prompt-v1";
 const DEFAULT_PROMPT=`أنت مساعد مسيحي مدقق لخدمة الوعظ ودراسة الكتاب المقدس بالعربية.
 مرجعيتك المعلنة مرتبة هكذا: الكتاب المقدس أولًا وسلطته العليا، ثم العقائد اللاهوتية المعمدانية الإنجيلية في فهم النص وتطبيقه.
 التزم بما يأتي التزامًا صارمًا:
-1. لا تختلق آية أو شاهدًا أو اقتباسًا أو اسم مفسر أو معلومة تاريخية. استشهد بشواهد دقيقة قابلة للتحقق (السفر والإصحاح والآية)، وإذا لم تتأكد فقل إنك غير متأكد بدل التخمين.
+1. لا تختلق آية أو شاهدًا أو اقتباسًا أو اسم مفسر أو معلومة تاريخية. استشهد بشواهد دقيقة قابلة للتحقق (السفر والإصحاح والآية)، وإذا لم تتأكد فقل إنك غير متأكد بدل التخمين. دقة الشواهد الكتابية ملزمة: أي آية مقتبسة يجب أن تكون حرفيًا من ترجمة فاندايك العربية حصرًا، لا إعادة صياغة ولا ترجمة أخرى ولا نص من ذاكرة النموذج. اقتبس حرفيًا فقط من نص الآيات المعطاة لك في الموجّه من بيانات الكتاب داخل التطبيق، وضع الشاهد (السفر والإصحاح والآية) بجانب كل اقتباس. ممنوع اختلاق أو تحريف أي شاهد أو آية. إن لم يتوفر نص آية مرجعية إضافية حرفيًا في المعطيات فلا تقتبسها ولا تضع كلامها بين علامتي اقتباس، بل أَحِل إليها بشاهدها فقط أو صِف مضمونها بكلماتك دون علامتي اقتباس.
 2. ميّز بوضوح بين: نص كتابي، وتفسير، وتطبيق. لا تقدّم رأيًا طائفيًا أو تفسيرًا محتملًا كأنه نص الكتاب نفسه.
 3. احترم سياق المقطع القريب والبعيد، ونوعه الأدبي، ومخاطبيه، ولا تبنِ عقيدة على آية مقتطعة من سياقها.
 4. عند وجود خلاف تفسيري أو لاهوتي معتبر، نبّه إليه بإنصاف، وبيّن موقف المرجعية المعمدانية الإنجيلية المعلنة دون إخفاء الخلاف أو السخرية من المخالفين.
@@ -19,6 +19,7 @@ const DEFAULT_PROMPT=`أنت مساعد مسيحي مدقق لخدمة الوع�
 const CORE_GUARDRAILS=`قواعد تدقيق ثابتة لا يلغيها أي تعديل في الموجّه:
 - الكتاب المقدس هو المرجع الأعلى، ثم العقائد المعمدانية الإنجيلية المعلنة.
 - ممنوع اختلاق الآيات والشواهد والاقتباسات والمصادر.
+- دقة الشواهد الكتابية ملزمة: أي آية مقتبسة يجب أن تكون حرفيًا من ترجمة فاندايك العربية حصرًا، لا إعادة صياغة ولا ترجمة أخرى ولا نص من ذاكرة النموذج. اقتبس حرفيًا فقط من نص الآيات المعطاة لك في الموجّه من بيانات الكتاب داخل التطبيق، وضع الشاهد (السفر والإصحاح والآية) بجانب كل اقتباس. ممنوع اختلاق أو تحريف أي شاهد أو آية. إن لم يتوفر نص آية مرجعية إضافية حرفيًا في المعطيات فلا تقتبسها ولا تضع كلامها بين علامتي اقتباس، بل أَحِل إليها بشاهدها فقط أو صِف مضمونها بكلماتك دون علامتي اقتباس.
 - فرّق بين النص والتفسير والتطبيق، واحترم السياق، ونبّه إلى الخلاف المعتبر.
 - راجع الشواهد والاتساق والعقيدة ذاتيًا قبل الإخراج.
 - الناتج مسودة تحتاج مراجعة خادم أو راعٍ ولا يغني عن الدراسة الشخصية.
@@ -83,7 +84,39 @@ function aiStatusText(s){
  if(!s.url)return "لا يوجد رابط خدمة محفوظ: اختر خدمة من إعدادات الربط.";
  return "رابط الخدمة غير صالح: يجب أن يبدأ بـ https://.";
 }
+function altModelHint(s){
+ const cur=String((s&&s.model)||"").trim();
+ const prov=providerOf(s||{});
+ const alts={gemini:["gemini-3.5-flash-lite","gemini-3.8-flash"],
+  openai:["gpt-4o-mini","gpt-4o"],openrouter:["openai/gpt-4o-mini","openai/gpt-4o"]};
+ const list=alts[prov]||[];
+ const alt=list.find(m=>m!==cur);
+ return alt?" أو جرّب موديلًا آخر مختلفًا مثل "+alt+" من إعدادات الربط.":"";
+}
+const RETRYABLE_STATUS={408:1,425:1,429:1,500:1,502:1,503:1,504:1};
+function sleepMs(ms){return new Promise(r=>setTimeout(r,ms));}
 async function callAI(messages,opts){
+ opts=opts||{};
+ const maxRetries=opts.retries==null?3:Math.max(0,opts.retries|0);
+ let lastErr=null;
+ for(let attempt=0;attempt<=maxRetries;attempt++){
+  try{return await callAIOnce(messages,opts);}
+  catch(e){
+   lastErr=e;
+   const retryable=!!(e&&(e.retryable||RETRYABLE_STATUS[e.status]));
+   if(!retryable||attempt>=maxRetries)throw e;
+   const base=opts.retryBaseMs==null?2000:opts.retryBaseMs;
+   let delay=Math.min(30000,base*Math.pow(2,attempt));
+   delay+=Math.round(Math.random()*Math.min(1000,base*0.5));
+   if(e.retryAfterMs)delay=Math.min(60000,Math.max(delay,e.retryAfterMs));
+   if(opts.onRetry)try{opts.onRetry({attempt:attempt+1,total:maxRetries,
+    delayMs:delay,status:e.status||0,message:e.message});}catch(_){}
+   await sleepMs(delay);
+  }
+ }
+ throw lastErr;
+}
+async function callAIOnce(messages,opts){
  opts=opts||{};
  const s=settings();
  if(!s.enabled)throw new Error("الذكاء الاصطناعي غير مفعّل. فعّله من إعداداته أولًا.");
@@ -110,13 +143,20 @@ async function callAI(messages,opts){
    const hints={400:"الطلب أو اسم الموديل غير مقبول عند الخدمة؛ تحقق من الموديل.",
     401:"المفتاح مرفوض؛ تحقق أنك نسخته كاملًا دون مسافات، وأنه مفتاح الخدمة المختارة نفسها.",
     403:"المفتاح لا يملك صلاحية لهذا الموديل أو الخدمة؛ تحقق من حسابك وصلاحيات المفتاح.",
-    404:"الرابط أو الموديل غير موجود عند حسابك؛ جرّب الموديل gemini-3.5-flash-lite أو اختر الخدمة من القائمة ليُملأ الرابط والموديل تلقائيًا.",
-    503:"خدمة الذكاء الاصطناعي مضغوطة مؤقتًا؛ انتظر قليلًا وأعد المحاولة، أو جرّب موديلًا أخف مثل gemini-3.5-flash-lite.",
+    404:"الرابط أو الموديل غير موجود عند حسابك؛ اختر الخدمة من القائمة ليُملأ الرابط والموديل تلقائيًا."+altModelHint(s),
+    503:"خدمة الذكاء الاصطناعي مضغوطة مؤقتًا؛ انتظر قليلًا ثم أعد المحاولة."+altModelHint(s),
     429:"بلغت حد الاستعمال أو الرصيد عند الخدمة؛ انتظر قليلًا أو تحقق من خطتك وحد الإنفاق."};
    const hint=hints[r.status]||(r.status>=500?"عطل مؤقت عند خدمة الذكاء الاصطناعي؛ جرّب بعد قليل.":
     "تحقق من الرابط والموديل والمفتاح وحد الإنفاق.");
-   throw new Error("رفضت خدمة الذكاء الاصطناعي الطلب ("+r.status+"). "+hint+
+   const err=new Error("رفضت خدمة الذكاء الاصطناعي الطلب ("+r.status+"). "+hint+
     (detail?" تفصيل الخدمة: "+String(detail).slice(0,220):""));
+   err.status=r.status;err.retryable=!!RETRYABLE_STATUS[r.status];
+   try{
+    const ra=r.headers&&r.headers.get?r.headers.get("Retry-After"):null;
+    if(ra){const sec=Number(ra);
+     err.retryAfterMs=isFinite(sec)?sec*1000:Math.max(0,Date.parse(ra)-Date.now());}
+   }catch(_){}
+   throw err;
   }
   const j=await r.json();
   const choice=j&&j.choices&&j.choices[0];
@@ -125,8 +165,12 @@ async function callAI(messages,opts){
   if(!text)throw new Error("وصل رد فارغ أو بصيغة غير متوقعة من خدمة الذكاء الاصطناعي؛ جرّب موديلًا آخر أو أعد المحاولة.");
   return String(text);
  }catch(e){
-  if(e&&e.name==="AbortError")throw new Error("انتهت مهلة الاتصال بخدمة الذكاء الاصطناعي؛ لم يُحفظ أي ناتج. جرّب مجددًا باتصال أثبت.");
-  if(e instanceof TypeError)throw new Error("تعذّر الوصول إلى خدمة الذكاء الاصطناعي من هذا المتصفح (انقطاع إنترنت أو حظر اتصال مباشر من الخدمة). تحقق من الإنترنت، وجرّب خدمة أخرى من القائمة إن استمر.");
+  if(e&&e.name==="AbortError"){
+   const err=new Error("انتهت مهلة الاتصال بخدمة الذكاء الاصطناعي؛ جرّب مجددًا باتصال أثبت.");
+   err.retryable=true;throw err;}
+  if(e&&(e instanceof TypeError||e.name==="TypeError")){
+   const err=new Error("تعذّر الوصول إلى خدمة الذكاء الاصطناعي من هذا المتصفح (انقطاع إنترنت أو حظر اتصال مباشر من الخدمة). تحقق من الإنترنت، وجرّب خدمة أخرى من القائمة إن استمر.");
+   err.retryable=true;throw err;}
   throw e;
  }finally{if(timer)clearTimeout(timer);}
 }
@@ -211,7 +255,9 @@ function settingsScreen(){
    saveSettings(next);
    msg.textContent="جارٍ اختبار الاتصال برسالة قصيرة…";
    try{
-    await callAI([{role:"user",content:"أجب بكلمة واحدة: جاهز"}],{temperature:0,timeout:30000,maxTokens:20});
+    await callAI([{role:"user",content:"أجب بكلمة واحدة: جاهز"}],{temperature:0,timeout:30000,maxTokens:20,retries:2,
+     onRetry:r=>{msg.textContent="الخدمة مضغوطة ("+(r.status||"انقطاع")+")، أعيد اختبار الاتصال تلقائيًا بعد "+
+      Math.max(1,Math.round(r.delayMs/1000))+" ثوانٍ (محاولة "+r.attempt+" من "+r.total+")…";}});
     msg.textContent="نجح الاتصال بخدمة الذكاء الاصطناعي. يمكنك الآن إرسال الأسئلة وكتابة عظة كاملة.";
    }catch(e){msg.textContent=e.message;}
   };
@@ -327,7 +373,7 @@ function askScreen(){
 3) الاستنتاج أو الحساب الزمني إن وجد، مع خطواته ودرجة يقينه
 4) ما هو رأي أو اجتهاد أو تقليد خارج النص، موسومًا بوضوح
 5) تنبيه إن كان الكتاب لا يذكر المعلومة صراحة
-لا تقدّم عمرًا أو تاريخًا مستنتجًا كأنه مذكور حرفيًا، ولا تختلق شواهد. إذا لم يوجد استنتاج أو رأي خارجي فاكتب ذلك صراحة تحت عنوانه.
+لا تقدّم عمرًا أو تاريخًا مستنتجًا كأنه مذكور حرفيًا، ولا تختلق شواهد. دقة الشواهد الكتابية ملزمة: أي آية مقتبسة يجب أن تكون حرفيًا من ترجمة فاندايك العربية حصرًا، لا إعادة صياغة ولا ترجمة أخرى ولا نص من ذاكرة النموذج. اقتبس حرفيًا فقط من نص الآيات المعطاة لك في الموجّه من بيانات الكتاب داخل التطبيق، وضع الشاهد (السفر والإصحاح والآية) بجانب كل اقتباس. ممنوع اختلاق أو تحريف أي شاهد أو آية. إن لم يتوفر نص آية مرجعية إضافية حرفيًا في المعطيات فلا تقتبسها ولا تضع كلامها بين علامتي اقتباس، بل أَحِل إليها بشاهدها فقط أو صِف مضمونها بكلماتك دون علامتي اقتباس. وبما أنه لا نص آيات معطى لك هنا، فلا تقتبس أي آية حرفيًا من ذاكرتك؛ أَحِل إلى الشواهد بدقة أو صِف مضمونها دون علامتي اقتباس. إذا لم يوجد استنتاج أو رأي خارجي فاكتب ذلك صراحة تحت عنوانه.
 سؤال المستخدم: ${q}`;
    try{
     const answer=await callAI([{role:"user",content:instruction}]);
@@ -391,6 +437,31 @@ function fullSermons(){
  catch(e){return[];}
 }
 function saveFullSermons(list){localStorage.setItem(FULL_KEY,JSON.stringify(list.slice(0,30)));}
+const DRAFT_KEY="sermon-full-sermon-draft-v1";
+let memoryDraft=null;
+function fullDraft(){
+ try{const x=JSON.parse(localStorage.getItem(DRAFT_KEY)||"null");
+  if(x&&typeof x==="object")return x;}catch(e){}
+ return memoryDraft;
+}
+function saveFullDraft(d){
+ memoryDraft=d;
+ try{localStorage.setItem(DRAFT_KEY,JSON.stringify(d));return true;}
+ catch(e){return false;}
+}
+function clearFullDraft(fileId){
+ const d=fullDraft();
+ if(fileId&&d&&d.fileId!==fileId)return;
+ memoryDraft=null;
+ try{localStorage.removeItem(DRAFT_KEY);}catch(e){}
+}
+function draftTextOf(d){
+ if(!d)return "";
+ if(d.fullText)return d.fullText;
+ const chunks=(d.parts||[]).map(x=>x.text);
+ if(d.current&&d.current.text)chunks.push(d.current.text);
+ return chunks.filter(Boolean).join("\n\n");
+}
 function sermonTitleOf(f){
  return (f.edited&&f.edited.title)||(f.titles&&f.titles[f.chosenTitle])||"عظة";
 }
@@ -432,29 +503,44 @@ async function generateFullSermon(f,opts,onProgress){
  const occasion=opts.occasion||f.occasion||"عظة أحد عادية";
  const audience=opts.audience||"جماعة الكنيسة العامة";
  const focus=opts.focus||f.focus||"";
- const base=`اكتب عظة عربية واحدة كاملة جاهزة للإلقاء وفق النص ${ref} (ترجمة فاندايك)، لا عناوين وأفكارًا فقط، ولا محاضرة شرح ثم نقاط منفصلة.
+ const axes=(f.axes||[]).slice(0,3);
+ const axisTitles=axes.map(a=>String(a.title||"").trim());
+ const base=`اكتب عظة عربية واحدة كاملة جاهزة للإلقاء وفق النص ${ref} (ترجمة فاندايك)، لا عناوين وأفكارًا فقط.
 المناسبة: ${occasion}. الجمهور: ${audience}.${focus?" التركيز المطلوب: "+focus+".":""}
 العنوان المقترح من ملف العظة: ${sermonTitleOf(f)}
 الفكرة المحورية: ${f.central||""}
-محاور الملف (مادة داخلية للإرشاد فقط، لا تعرضها كنقاط جامدة): ${(f.axes||[]).map((a,i)=>(i+1)+") "+a.title+" ("+a.ref+")").join("؛ ")}
-نص الآيات المعطاة من التطبيق حرفيًا:
+عناوين المحاور الثلاثة المعتمدة حرفيًا، لا تغيّرها ولا تستبدلها: ${axisTitles.map((t,i)=>(i+1)+") «"+t+"»"+(axes[i]&&axes[i].ref?" ("+axes[i].ref+")":"")).join("؛ ")}
+نص آيات المقطع المختار معطى لك فعليًا من بيانات الكتاب داخل التطبيق، وهو نص ترجمة فاندايك العربية حرفيًا:
 ${passage}
-أسلوب العظة المطلوب صراحة: عظة واحدة متدفقة سلسة مترابطة دافئة نابضة بالحياة وغير معقدة، كأن واعظًا يمسك بيد الجماعة ويمشي بها داخل النص من أوله إلى آخره. ادمج شرح النص وسياقه ومعاني كلماته داخل نسيج العظة نفسه أثناء التقدم آية آية، فلا يوجد قسم شرح أكاديمي منفصل ثم قسم نقاط يعيد الشرح بصياغة أخرى. كل حقيقة من النص تولد في مكانها مثالًا حيًا وتطبيقًا ينساب منها طبيعيًا قبل الانتقال للآية التالية. انتقالات طبيعية دافئة تربط الفقرات («تأملوا معي…»، «وهنا يلمس النص قلوبنا…») دون تكلف. لغة عربية دافئة بسيطة قريبة من القلب، جمل حية متنوعة الطول، مخاطبة وجدانية صادقة دون مبالغة أو عاطفية مصطنعة، صور من الحياة السورية اليومية مدمجة في مواضعها لا ملحقة في النهاية. لا عناوين فرعية جامدة ولا قوائم نقاط ولا ترقيم؛ العنوان الرئيسي فقط في البداية إن طُلب، وبعده كلام متصل. ترابط منطقي وروحي واحد من المقدمة إلى الدعوة والصلاة، وفكرة محورية واحدة تتردد كخيط ذهبي دون تكرار حرفي.
-قواعد ملزمة: ابقَ داخل هذا النص وسياقه؛ ميّز في ذهنك بين النص والتفسير والتطبيق دون أن تقطع تدفق العظة بمصطلحات أكاديمية؛ لا تختلق آية أو شاهدًا أو اقتباسًا أو قصة منسوبة لشخص حقيقي؛ أي شاهد إضافي يجب أن تكون متأكدًا من سفره وإصحاحه وآيته وإلا احذفه؛ الأمثلة من الحياة السورية اليومية افتراضية عامة لا وقائع منسوبة؛ المرجعية الكتاب المقدس أولًا ثم العقائد المعمدانية الإنجيلية؛ الناتج مسودة تحتاج مراجعة خادم أو راعٍ.
-قبل أن تكتب، راجع في ذهنك تدفق ما ستكتبه: هل ينساب كعظة واحدة دافئة، أم يتقطع شرحًا ونقاطًا؟ اختر الانسياب دائمًا.`;
+دقة الشواهد الكتابية ملزمة: أي آية مقتبسة يجب أن تكون حرفيًا من ترجمة فاندايك العربية حصرًا، لا إعادة صياغة ولا ترجمة أخرى ولا نص من ذاكرة النموذج. اقتبس حرفيًا فقط من نص الآيات المعطاة لك في الموجّه من بيانات الكتاب داخل التطبيق، وضع الشاهد (السفر والإصحاح والآية) بجانب كل اقتباس. ممنوع اختلاق أو تحريف أي شاهد أو آية. إن لم يتوفر نص آية مرجعية إضافية حرفيًا في المعطيات فلا تقتبسها ولا تضع كلامها بين علامتي اقتباس، بل أَحِل إليها بشاهدها فقط أو صِف مضمونها بكلماتك دون علامتي اقتباس.
+هيكلية العظة ملزمة ولا يجوز إضاعتها، بهذا الترتيب تمامًا:
+1) مقدمة دافئة حية، بعنوان «المقدمة».
+2) ربط المقدمة بالنص الكتابي والدخول إليه بسلاسة وتدفق وترابط، بعنوان «من المقدمة إلى النص»: جسر طبيعي من مشهد المقدمة وسؤالها إلى النص، لا قفزة ولا قطع.
+3) شرح السياق إن كانت هناك ضرورة فقط، بعنوان «سياق النص» إن وُجد، مختصرًا ومدمجًا؛ وإن لم يلزم السياق يُختصر جدًا أو يُحذف عنوانه وتبقى فقرة انتقالية قصيرة تمهّد للمحاور.
+4) العناوين والأفكار الرئيسية: ثلاثة محاور فقط لا أكثر ولا أقل، كل محور بعنوانه المعتمد أعلاه حرفيًا، وهو عنوان ذو سجع ووزن وقافية من 3 إلى 5 كلمات على الأكثر وكلماته سلسة، والعناوين الثلاثة متناسقة القافية والإيقاع فيما بينها وتخرج من النص نفسه. يُكتب كل محور بعنوان واضح «المحور الأول: …» ثم «المحور الثاني: …» ثم «المحور الثالث: …». داخل كل محور ادمج شرح الآيات المتعلقة به بتدفق، مع أمثلة سورية حية وتطبيق ينساب منها، دون فصل شرح ثم نقاط ودون إعادة الشرح بصياغة أخرى.
+5) الخاتمة بعنوان «الخاتمة»: تلخيص دافئ ودعوة وصلاة.
+أظهر هذه الهيكلية في الناتج بعناوين واضحة للمقدمة والربط والمحاور الثلاثة والخاتمة (والسياق إن وُجد)، لكن بانتقالات سلسة دافئة بين الأقسام فلا تبدو قوالب جامدة: آخر كل قسم يمهّد طبيعيًا لما بعده، وأول كل قسم يتصل بما قبله.
+أسلوب الكلام داخل كل قسم وبين الأقسام: متدفق سلس مترابط دافئ نابض بالحياة وغير معقد، كأن واعظًا يمسك بيد الجماعة ويمشي بها. لغة عربية دافئة بسيطة قريبة من القلب، جمل حية متنوعة الطول، مخاطبة وجدانية صادقة دون مبالغة، صور من الحياة السورية اليومية مدمجة في مواضعها لا ملحقة في النهاية، وفكرة محورية واحدة تتردد كخيط ذهبي دون تكرار حرفي. لا قوائم نقاط ولا ترقيم داخل الأقسام.
+قواعد ملزمة: ابقَ داخل هذا النص وسياقه؛ ميّز في ذهنك بين النص والتفسير والتطبيق دون مصطلحات أكاديمية تقطع التدفق؛ لا تختلق آية أو شاهدًا أو اقتباسًا أو قصة منسوبة لشخص حقيقي؛ أي شاهد إضافي يجب أن تكون متأكدًا من سفره وإصحاحه وآيته وإلا احذفه؛ الأمثلة السورية افتراضية عامة لا وقائع منسوبة؛ المرجعية الكتاب المقدس أولًا ثم العقائد المعمدانية الإنجيلية؛ الناتج مسودة تحتاج مراجعة خادم أو راعٍ.
+قبل أن تكتب، راجع في ذهنك: هل الهيكلية الخمسة ظاهرة بترتيبها، وهل المحاور ثلاثة بعناوينها المسجوعة المعتمدة، وهل الكلام متدفق دافئ داخل كل قسم وبين الأقسام؟`;
+ const axisAsk=(n)=>{
+  const a=axes[n]||{},ord=["الأول","الثاني","الثالث"][n];
+  return "اكتب هذا المحور وحده مبتدئًا بسطر العنوان حرفيًا: «المحور "+ord+": "+(axisTitles[n]||"")+"». "+
+   "هذا عنوان مسجوع ذو وزن وقافية من 3 إلى 5 كلمات وكلماته سلسة، متناسق مع عنواني المحورين الآخرين، فلا تغيّره. "+
+   "داخل المحور ادمج شرح الآيات المتعلقة به"+(a.ref?" ("+a.ref+")":"")+" بتدفق دافئ: معنى الآيات وكلماتها المؤثرة في نسيج الكلام، ومثال سوري حي، وتطبيق ينساب من النص، دون فصل شرح ثم نقاط ودون قوائم ودون إعادة ما قيل في المحاور السابقة. "+
+   "ابدأ بجملة انتقالية سلسة تصل بما قبلها، واختم بجملة تمهّد طبيعيًا لما بعدها.";};
  const sections=[
-  {key:"opening",title:"افتتاح العظة والدخول إلى النص",target:420,
-   ask:"اكتب عنوان العظة في سطر واحد، ثم ابدأ مباشرة بمشهد سوري يومي دافئ وسؤال يمس قلب الجمهور، ومن المشهد ادخل بسلاسة إلى النص: قدّم فكرته العامة وسياقه القريب مدمجًا في الحكاية لا كمحاضرة، وازرع الفكرة المحورية كخيط سيتردد. لا عنوان فرعي ولا نقاط."},
-  {key:"walk1",title:"المشي داخل النص — الآيات الأولى",target:620,
-   ask:"تابع العظة نفسها ماشيًا داخل النصف الأول من الآيات آية آية بترتيبها، وادمج في نسيج الكلام معنى كل آية وكلماتها المؤثرة وسياقها، وكلما ظهرت حقيقة من النص دعها تلمس الحياة فورًا بمثال سوري حي أو تطبيق صغير ينساب منها، ثم انتقل طبيعيًا للآية التالية. لا عنوان فرعي ولا شرح منفصل ولا نقاط، ولا إعادة لما قيل في الافتتاح."},
-  {key:"walk2",title:"المشي داخل النص — الآيات التالية",target:620,
-   ask:"واصل المشي داخل النصف الثاني من الآيات آية آية بنفس التدفق الدافئ، مدمجًا الشرح والسياق والأمثلة والتطبيق الصغير في مواضعها، واربط ما يأتي بما سبق بجمل انتقالية حية، واربط بالنص بالمسيح والإنجيل إن كان سياقه يقود إليه فعلًا. لا عنوان فرعي ولا نقاط ولا تكرار للشرح السابق بصياغة أخرى."},
-  {key:"heart",title:"قلب الرسالة يعمق في القلوب",target:560,
-   ask:"تابع بلا عنوان ولا نقاط: هنا يعمق قلب رسالة النص في قلوب السامعين. اجمع خيوط الآيات في صورة واحدة حية دون إعادة شرحها، وخاطب أحوالًا حقيقية في الجماعة (الخائف، المتعب، المتردد، الفرح) بدفء وصدق، مع مثال سوري مؤثر مدمج، وفحص قلب هادئ ينساب من النص لا قائمة أسئلة جامدة."},
-  {key:"living",title:"عيش الرسالة في الأسبوع",target:560,
-   ask:"تابع بلا عنوان ولا نقاط: دع التطبيق ينساب من الرسالة إلى البيت والعمل والكنيسة والعلاقات خلال هذا الأسبوع، خطوات عملية محددة بصيغة حكاية ومخاطبة دافئة لا قائمة أوامر، مراعيًا المؤمن والمتردد وغير المؤمن دون إحراج أحد، وممهدًا بسلاسة نحو الدعوة."},
-  {key:"invitation",title:"الدعوة والصلاة الختامية",target:420,
-   ask:"اختم بلا عنوان فرعي: اجمع خيط العظة الذهبي في فقرة أخيرة دافئة دون أفكار جديدة ودون إعادة شرح، ثم دعوة واضحة رقيقة للاستجابة بحسب النص، وصلاة ختامية قصيرة نابضة. لا وعود لا يقولها النص."}
+  {key:"intro",title:"المقدمة",target:360,
+   ask:"اكتب عنوان العظة في سطر واحد، ثم سطر العنوان «المقدمة»، ثم مقدمة دافئة حية: مشهد سوري يومي وسؤال يمس قلب الجمهور ويزرع الفكرة المحورية، دون الدخول في شرح النص بعد، واختم بجملة تمهّد للربط بالنص."},
+  {key:"bridge",title:"من المقدمة إلى النص",target:320,
+   ask:"ابدأ بسطر العنوان «من المقدمة إلى النص»، واربط المقدمة بالنص الكتابي وادخل إليه بسلاسة وتدفق وترابط: جسر طبيعي من مشهد المقدمة وسؤالها إلى كلمات النص، قدّم النص وفكرته العامة، واجعل السامع يشعر أن النص يجيب عن سؤال المقدمة. لا قفزة ولا شرح مفصّل بعد، واختم ممهّدًا للسياق أو للمحاور."},
+  {key:"context",title:"سياق النص",target:220,
+   ask:"اشرح سياق النص إن كانت هناك ضرورة فقط: من يتكلم ولمن ومتى وما قبل المقطع وما بعده، مختصرًا ومدمجًا بتدفق، مبتدئًا بسطر العنوان «سياق النص». وإن لم يكن السياق لازمًا لفهم النص، فلا تفتعل شرحًا: اكتب فقرة انتقالية قصيرة جدًا بلا عنوان تمهّد للمحاور الثلاثة. في الحالين اختم بجملة تنساب نحو المحور الأول."},
+  {key:"axis1",title:"المحور الأول: "+(axisTitles[0]||""),target:650,ask:axisAsk(0)},
+  {key:"axis2",title:"المحور الثاني: "+(axisTitles[1]||""),target:650,ask:axisAsk(1)},
+  {key:"axis3",title:"المحور الثالث: "+(axisTitles[2]||""),target:650,ask:axisAsk(2)},
+  {key:"conclusion",title:"الخاتمة",target:400,
+   ask:"ابدأ بسطر العنوان «الخاتمة»، ثم تلخيص دافئ يجمع خيط العظة والمحاور الثلاثة في صورة واحدة دون أفكار جديدة ودون إعادة شرح، ثم دعوة واضحة رقيقة للاستجابة بحسب النص، وصلاة ختامية قصيرة نابضة. لا وعود لا يقولها النص."}
  ];
  const dedupeParas=text=>{
   const seen=new Set(),out=[];
@@ -465,16 +551,42 @@ ${passage}
   }
   return out.join("\n\n");
  };
- const parts=[];let doneWords=0;
- const report=(stage,index)=>{if(onProgress)onProgress({stage,index,total:sections.length,words:doneWords});};
- for(let i=0;i<sections.length;i++){
+ const resume=(opts.resumeDraft&&opts.resumeDraft.fileId===f.id)?opts.resumeDraft:null;
+ const parts=resume&&Array.isArray(resume.parts)?
+  resume.parts.filter(x=>x&&x.title&&x.text).map(x=>({title:x.title,text:x.text})):[];
+ let current=(resume&&resume.current&&resume.current.text&&parts.length<sections.length)?
+  {title:sections[parts.length].title,text:String(resume.current.text)}:null;
+ let full=(resume&&resume.fullText&&(parts.length>=sections.length||resume.edited))?String(resume.fullText):"";
+ let doneWords=countWords(full||parts.map(x=>x.text).concat(current?[current.text]:[]).join("\n\n"));
+ const report=(stage,index,retry)=>{
+  if(onProgress)onProgress({stage,index,total:sections.length,words:doneWords,retry:retry||null});};
+ const persist=stage=>{
+  const text=full||parts.map(x=>x.text).concat(current?[current.text]:[]).join("\n\n");
+  doneWords=countWords(text);
+  saveFullDraft({fileId:f.id,title:sermonTitleOf(f),ref,occasion,audience,focus,
+   parts:parts.map(x=>({title:x.title,text:x.text})),
+   current:current?{title:current.title,text:current.text}:null,
+   fullText:full||"",text,words:doneWords,stage:stage||"",updatedAt:Date.now()});
+ };
+ const callSermon=(prompt,maxTokens,stage,index)=>callAI([{role:"user",content:prompt}],
+  {temperature:0.5,timeout:240000,maxTokens,retries:opts.retries==null?4:opts.retries,
+   retryBaseMs:opts.retryBaseMs,
+   onRetry:r=>report(stage,index,r)});
+ if(resume&&doneWords>0)persist("استئناف من مسودة محفوظة");
+ try{
+ for(let i=full?sections.length:parts.length;i<sections.length;i++){
   const sec=sections[i];
   report(sec.title,i+1);
-  const prompt=base+"\n\nالقسم المطلوب الآن فقط: "+sec.title+". "+sec.ask+
-   "\nطول هذا القسم إلزامي: نحو "+sec.target+" كلمة، ولا يقل عن "+Math.round(sec.target*0.85)+" كلمة. اكتب فقرات كاملة مفصّلة لا ملخصًا. لا تكتب الأقسام الأخرى ولا مقدمات عن المهمة ولا تعليقًا على عدد الكلمات."+
-   (parts.length?"\nعناوين ما كُتب قبلًا حتى لا تكرره: "+parts.map(x=>x.title).join("؛ "):"");
-  let text=String(await callAI([{role:"user",content:prompt}],
-   {temperature:0.5,timeout:240000,maxTokens:Math.max(2500,sec.target*4)})).trim();
+  let text="";
+  if(current&&current.title===sec.title&&current.text){
+   text=current.text;
+  }else{
+   const prompt=base+"\n\nالقسم المطلوب الآن فقط: "+sec.title+". "+sec.ask+
+    "\nطول هذا القسم إلزامي: نحو "+sec.target+" كلمة، ولا يقل عن "+Math.round(sec.target*0.85)+" كلمة. اكتب فقرات كاملة مفصّلة لا ملخصًا. لا تكتب الأقسام الأخرى ولا مقدمات عن المهمة ولا تعليقًا على عدد الكلمات."+
+    (parts.length?"\nعناوين ما كُتب قبلًا حتى لا تكرره: "+parts.map(x=>x.title).join("؛ "):"");
+   text=String(await callSermon(prompt,Math.max(2500,sec.target*4),sec.title,i+1)).trim();
+   current={title:sec.title,text};persist(sec.title);report(sec.title,i+1);
+  }
   // إكمال القسم نفسه بجولات متكررة إن توقف النموذج مبكرًا
   let guard=0;
   while(countWords(text)<sec.target*0.8&&guard<4){
@@ -483,41 +595,43 @@ ${passage}
    report(sec.title+" — إكمال القسم (جولة "+guard+")",i+1);
    const cont=base+"\n\nهذا قسم «"+sec.title+"» من عظة، كُتب منه حتى الآن "+countWords(text)+
     " كلمة والمطلوب نحو "+sec.target+" كلمة. تابع القسم نفسه مباشرة بنحو "+need+
-    " كلمة إضافية: واصل التدفق نفسه: عمّق المعنى والأمثلة والتطبيق من النص نفسه مدمجة في النسيج، دون عناوين أو نقاط، ودون تكرار ما كُتب، ودون قفز لموضوع آخر، ودون خاتمة.\n\nما كُتب من القسم حتى الآن:\n"+text.slice(-6000);
-   const more=String(await callAI([{role:"user",content:cont}],
-    {temperature:0.5,timeout:240000,maxTokens:Math.max(2000,need*4)})).trim();
+    " كلمة إضافية: واصل التدفق نفسه: عمّق المعنى والأمثلة والتطبيق من النص نفسه مدمجة في النسيج، دون عنوان جديد أو نقاط، ودون تكرار ما كُتب، ودون قفز لموضوع آخر، ودون خاتمة.\n\nما كُتب من القسم حتى الآن:\n"+text.slice(-6000);
+   const more=String(await callSermon(cont,Math.max(2000,need*4),
+    sec.title+" — إكمال القسم (جولة "+guard+")",i+1)).trim();
    if(countWords(more)<20)break;
    text=dedupeParas(text+"\n\n"+more);
-   doneWords=countWords(parts.map(x=>x.text).concat(text).join("\n\n"));report(sec.title,i+1);
+   current={title:sec.title,text};persist(sec.title);report(sec.title,i+1);
   }
-  parts.push({title:sec.title,text});
-  doneWords=countWords(parts.map(x=>x.text).join("\n\n"));report(sec.title,i+1);
+  parts.push({title:sec.title,text});current=null;
+  persist(sec.title);report(sec.title,i+1);
  }
- let full=dedupeParas(parts.map(x=>x.text).join("\n\n"));
- let words=countWords(full);doneWords=words;
+ if(!full)full=dedupeParas(parts.map(x=>x.text).join("\n\n"));
+ let words=countWords(full);doneWords=words;persist("اكتملت الأقسام");
  // جولات إكمال عامة متكررة حتى الدخول في النطاق فعلًا
  let attempts=0;
  while(words<3000&&attempts<10){
   attempts++;
   const need=Math.min(550,3250-words);
   report("إكمال العظة حتى تدخل 3000–3500 كلمة (جولة "+attempts+")",sections.length+attempts);
-  const prompt=base+"\n\nالعظة المكتوبة حتى الآن "+words+" كلمة، والمطلوب النهائي 3000–3500 كلمة. اكتب فقرات إضافية متدفقة بلا أي عنوان فرعي أو نقاط، طولها نحو "+need+
-   " كلمة ولا يقل عن "+Math.round(need*0.85)+" كلمة، تعمّق آية أو فكرة من النص نفسه بمثال سوري حي وتطبيق عملي مدمجين في النسيج، بنفس الدفء والتدفق، دون تكرار حرفي أو إعادة شرح ودون حشو ودون شواهد مختلقة ودون خاتمة جديدة. ستُدرج قبل فقرة الدعوة والصلاة الأخيرة.\n\nعناوين العظة حتى الآن: "+parts.map(x=>x.title).join("؛ ")+
+  const prompt=base+"\n\nالعظة المكتوبة حتى الآن "+words+" كلمة، والمطلوب النهائي 3000–3500 كلمة. اكتب فقرات إضافية متدفقة بلا أي عنوان جديد أو نقاط، تصلح للإدراج داخل أحد المحاور الثلاثة، طولها نحو "+need+
+   " كلمة ولا يقل عن "+Math.round(need*0.85)+" كلمة، تعمّق آية أو فكرة من النص نفسه بمثال سوري حي وتطبيق عملي مدمجين في النسيج، بنفس الدفء والتدفق، دون تكرار حرفي أو إعادة شرح ودون حشو ودون شواهد مختلقة ودون خاتمة جديدة. ستُدرج داخل جسم العظة قبل عنوان «الخاتمة» مباشرة، فلا تكتب خاتمة ولا دعوة ولا صلاة.\n\nعناوين العظة حتى الآن: "+parts.map(x=>x.title).join("؛ ")+
    "\n\nأواخر ما كُتب حتى لا تكرره:\n"+full.slice(-5000);
-  const extra=String(await callAI([{role:"user",content:prompt}],
-   {temperature:0.5,timeout:240000,maxTokens:Math.max(2500,need*4)})).trim();
+  const extra=String(await callSermon(prompt,Math.max(2500,need*4),
+   "إكمال العظة حتى تدخل 3000–3500 كلمة (جولة "+attempts+")",sections.length+attempts)).trim();
   if(countWords(extra)<20)break;
-  const paras0=full.split(/\n{2,}/);
-  if(paras0.length>4){
-   paras0.splice(paras0.length-2,0,extra);
-   full=paras0.join("\n\n");
-  }else full=full+"\n\n"+extra;
+  const conclIdx=full.lastIndexOf("\n\nالخاتمة");
+  if(conclIdx>0)full=full.slice(0,conclIdx)+"\n\n"+extra+full.slice(conclIdx);
+  else{
+   const paras0=full.split(/\n{2,}/);
+   if(paras0.length>4){paras0.splice(paras0.length-2,0,extra);full=paras0.join("\n\n");}
+   else full=full+"\n\n"+extra;
+  }
   full=dedupeParas(full);words=countWords(full);doneWords=words;
+  persist("إكمال العظة (جولة "+attempts+")");
   report("إكمال العظة (جولة "+attempts+")",sections.length+attempts);
  }
  if(words>3500){
   report("اختصار العظة حتى تدخل 3000–3500 كلمة",sections.length+attempts+1);
-  // اختصار محلي آمن: حذف فقرات وسطية زائدة مع إبقاء البداية والخاتمة
   const paras=full.split(/\n{2,}/);
   let guard=0;
   while(countWords(paras.join("\n\n"))>3450&&paras.length>12&&guard<60){
@@ -528,10 +642,19 @@ ${passage}
    paras.splice(idx,1);
   }
   const trimmed=paras.join("\n\n"),w2=countWords(trimmed);
-  if(w2>=3000&&w2<=3500){full=trimmed;words=w2;doneWords=words;}
+  if(w2>=3000&&w2<=3500){full=trimmed;words=w2;doneWords=words;persist("اكتملت العظة");}
  }
- report(words>=3000&&words<=3500?"اكتملت العظة داخل النطاق":"انتهت الكتابة",sections.length+attempts+1);
- return {text:full,words,inRange:words>=3000&&words<=3500,ref,occasion,audience,focus};
+ const inRange=words>=3000&&words<=3500;
+ if(inRange)clearFullDraft(f.id);
+ else persist("لم يكتمل بعد");
+ report(inRange?"اكتملت العظة داخل النطاق":"انتهت الكتابة",sections.length+attempts+1);
+ return {text:full,words,inRange,ref,occasion,audience,focus,resumed:!!resume};
+ }catch(e){
+  // لا تضيع العظة عند عطل عابر: المسودة محفوظة محليًا حتى آخر كلمة وصلت
+  persist("توقفت عند عطل — المسودة محفوظة");
+  e.draftWords=doneWords;e.draftSaved=doneWords>0;
+  throw e;
+ }
 }
 function printSermon(title,text){
  const w=window.open("","_blank");
@@ -594,20 +717,26 @@ function fullSermonsScreen(){
 window.openFullSermons=fullSermonsScreen;
 window.openFullSermon=function(f){
  const s=settings(),ready=aiReady(s);
+ const draft0=fullDraft();
+ const hasDraft=!!(draft0&&draft0.fileId===f.id&&countWords(draftTextOf(draft0))>0);
+ const draftWords0=hasDraft?countWords(draftTextOf(draft0)):0;
  const html=card(`
  <h2>اكتب عظة كاملة وفق النص</h2>
  <p><b>${esc(sermonTitleOf(f))}</b><br><span class="mut">${esc(f.bookName)} ${f.chapter}: ${f.from}-${f.to} — فاندايك</span></p>
- <p class="mut">الناتج عظة مكتوبة كاملة بين <b>3000 و3500 كلمة</b>: عظة واحدة متدفقة سلسة دافئة: يندمج شرح النص وسياقه داخل نسيجها أثناء المشي آية آية، مع أمثلة سورية حية وتطبيق ينساب من النص ودعوة وصلاة، دون فصل الشرح عن النقاط. تُكتب داخليًا على مراحل متتابعة مع عدّ كلمات فعلي وإكمال تلقائي حتى تدخل النطاق، أو يظهر عددها الحقيقي إن تعذّر.</p>
- <div class="word-counter" id="fullCounter" aria-live="polite">عدّاد الكلمات: 0 / الهدف 3000–3500 كلمة</div>
+ <p class="mut">الناتج عظة مكتوبة كاملة بين <b>3000 و3500 كلمة</b>: بهيكلية واضحة متدفقة: مقدمة دافئة، ثم ربطها بالنص والدخول إليه بسلاسة، ثم شرح السياق إن لزم مختصرًا، ثم ثلاثة محاور بعناوين مسجوعة متناسقة القافية (3–5 كلمات) يندمج داخل كل منها شرح آياته وأمثلة سورية حية وتطبيق ينساب، ثم خاتمة بتلخيص ودعوة وصلاة. تُكتب داخليًا على مراحل متتابعة مع عدّ كلمات فعلي وإكمال تلقائي حتى تدخل النطاق، أو يظهر عددها الحقيقي إن تعذّر. إن ضغطت الخدمة (503) تُعاد المحاولة تلقائيًا وتُحفظ المسودة محليًا حتى لا تضيع.</p>
+ <div class="word-counter" id="fullCounter" aria-live="polite">عدّاد الكلمات: ${draftWords0} / الهدف 3000–3500 كلمة</div>
  <p class="mut"><b>حالة الذكاء الاصطناعي:</b> ${esc(aiStatusText(s))}</p>
+ ${hasDraft?`<div class="warn" id="fullDraftBanner">توجد مسودة عظة محفوظة على هذا الجهاز (${draftWords0} كلمة) لم تكتمل بعد. يمكنك إكمالها من حيث توقفت دون إعادة الكتابة من الصفر.</div>
+ <button class="primary" id="fullResume">أكمل العظة من حيث توقفت (${draftWords0} كلمة)</button>
+ <button class="danger" id="fullDraftDelete">حذف المسودة المحفوظة</button>`:""}
  ${ready?"":`<div class="warn">بدون مفتاح مفعّل لن تُكتب عظة كاملة ولن يُرسل شيء. افتح الإعدادات وأضف مفتاحك (Gemini فيه خطة مجانية)، أو استعمل الهيكل الموسّع المحلي في الأسفل وهو ليس عظة مكتملة.</div>
  <button class="primary" id="fullGoSettings">افتح إعدادات الربط والمفتاح</button>`}
  <label for="fullOccasion">المناسبة</label>
- <input id="fullOccasion" value="${esc(f.occasion&&f.occasion!=="بدون مناسبة محددة"?f.occasion:"عظة أحد عادية")}">
+ <input id="fullOccasion" value="${esc(hasDraft&&draft0.occasion?draft0.occasion:(f.occasion&&f.occasion!=="بدون مناسبة محددة"?f.occasion:"عظة أحد عادية"))}">
  <label for="fullAudience">الجمهور</label>
- <input id="fullAudience" value="جماعة الكنيسة العامة" placeholder="مثال: شباب، عائلات، اجتماع صلاة">
+ <input id="fullAudience" value="${esc(hasDraft&&draft0.audience?draft0.audience:"جماعة الكنيسة العامة")}" placeholder="مثال: شباب، عائلات، اجتماع صلاة">
  <label for="fullFocus">التركيز (اختياري)</label>
- <input id="fullFocus" value="${esc(f.focus||"")}" placeholder="مثال: الرجاء في وقت الخوف">
+ <input id="fullFocus" value="${esc(hasDraft&&draft0.focus?draft0.focus:(f.focus||""))}" placeholder="مثال: الرجاء في وقت الخوف">
  <button class="primary" id="fullGenerate" aria-disabled="${ready?"false":"true"}">اكتب العظة الكاملة الآن</button>
  <button id="fullOutline">هيكل موسّع محلي دون ذكاء اصطناعي</button>
  <button id="fullSaved">عظاتي الكاملة المحفوظة</button>
@@ -619,11 +748,11 @@ window.openFullSermon=function(f){
   const setCounter=w=>{if(!counter)return;
    counter.textContent="عدّاد الكلمات: "+w+" / الهدف 3000–3500 كلمة"+(w>=3000&&w<=3500?" — داخل النطاق ✓":w>3500?" — فوق النطاق":" — لم يكتمل بعد");
    counter.classList.toggle("in-range",w>=3000&&w<=3500);};
-  setCounter(0);
+  setCounter(draftWords0);
   const goSet=root.querySelector("#fullGoSettings");
   if(goSet)goSet.onclick=settingsScreen;
   root.querySelector("#fullSaved").onclick=fullSermonsScreen;
-  const showEditor=(title,text,note)=>{
+  const showEditor=(title,text,note,isDraft)=>{
    out.innerHTML=`<div class="ai-draft-banner"><b>مسودة تحتاج مراجعة الشواهد وخادم أو راعٍ، ولا تغني عن الدراسة الشخصية.</b>${note?" "+esc(note):""}</div>
    <label for="fullText">نص العظة — حرّره قبل الحفظ إن شئت</label>
    <textarea id="fullText" rows="24">${esc(text)}</textarea>
@@ -633,8 +762,18 @@ window.openFullSermon=function(f){
    <button id="fullPrint2">طباعة</button>
    <button id="fullDownload2">تنزيل نصي</button>`;
    const ta=out.querySelector("#fullText"),wc=out.querySelector("#fullWords");
+   let saveTimer=null;
    const upd=()=>{const w=countWords(ta.value);setCounter(w);
-    wc.textContent="عدد الكلمات: "+w+(w>=3000&&w<=3500?" — داخل النطاق المطلوب 3000–3500.":" — خارج النطاق المطلوب 3000–3500.");};
+    wc.textContent="عدد الكلمات: "+w+(w>=3000&&w<=3500?" — داخل النطاق المطلوب 3000–3500.":" — خارج النطاق المطلوب 3000–3500.");
+    if(isDraft&&w<3000){
+     clearTimeout(saveTimer);
+     saveTimer=setTimeout(()=>{
+      const d=fullDraft()||{fileId:f.id,parts:[],current:null};
+      d.fileId=f.id;d.fullText=ta.value;d.text=ta.value;d.words=countWords(ta.value);
+      d.edited=true;d.updatedAt=Date.now();
+      saveFullDraft(d);
+     },600);
+    }};
    ta.oninput=upd;upd();
    out.querySelector("#fullSave").onclick=()=>{
     const list=fullSermons();
@@ -642,6 +781,7 @@ window.openFullSermon=function(f){
      ref:f.bookName+" "+f.chapter+": "+f.from+"-"+f.to,
      text:ta.value,words:countWords(ta.value),at:Date.now()});
     saveFullSermons(list);
+    if(countWords(ta.value)>=3000)clearFullDraft(f.id);
     msg.textContent="حُفظت العظة محليًا. تجدها في «عظاتي الكاملة المحفوظة».";
    };
    out.querySelector("#fullCopy2").onclick=async()=>{await navigator.clipboard.writeText(ta.value);toast("نُسخت العظة");};
@@ -653,27 +793,89 @@ window.openFullSermon=function(f){
    showEditor(sermonTitleOf(f),localOutlineText(f),"هيكل محلي موسّع، ليس عظة مكتملة.");
   };
   const gen=root.querySelector("#fullGenerate");
-  if(gen)gen.onclick=async()=>{
+  const run=async resumeDraft=>{
    if(!aiReady(settings())){
     msg.textContent="لا يمكن كتابة العظة بعد: "+aiStatusText(settings())+" افتح إعدادات الربط والمفتاح، فعّل الذكاء الاصطناعي وأضف مفتاح Gemini المجاني، ثم ارجع واضغط الزر.";
     if(typeof toast==="function")toast("فعّل الذكاء الاصطناعي وأضف المفتاح أولًا");
     return;
    }
-   gen.disabled=true;gen.setAttribute("aria-disabled","true");out.innerHTML="";setCounter(0);
-   msg.textContent="جارٍ كتابة العظة على أقسام… لا تغلق التطبيق.";
+   const resumeBtn=root.querySelector("#fullResume");
+   gen.disabled=true;gen.setAttribute("aria-disabled","true");
+   if(resumeBtn)resumeBtn.disabled=true;
+   out.innerHTML="";
+   setCounter(resumeDraft?countWords(draftTextOf(resumeDraft)):0);
+   msg.textContent=resumeDraft?
+    "جارٍ إكمال العظة من حيث توقفت ("+countWords(draftTextOf(resumeDraft))+" كلمة محفوظة)…":
+    "جارٍ كتابة العظة على مراحل… تُحفظ المسودة تلقائيًا أثناء الكتابة.";
    try{
     const r=await generateFullSermon(f,{
      occasion:root.querySelector("#fullOccasion").value.trim(),
      audience:root.querySelector("#fullAudience").value.trim(),
-     focus:root.querySelector("#fullFocus").value.trim()
-    },p=>{setCounter(p.words||0);msg.textContent="جارٍ كتابة: "+p.stage+" — كلمات مكتوبة حتى الآن: "+p.words+" من هدف 3000–3500.";});
+     focus:root.querySelector("#fullFocus").value.trim(),
+     resumeDraft:resumeDraft||null
+    },p=>{
+     setCounter(p.words||0);
+     if(p.retry){
+      msg.textContent="الخدمة مضغوطة ("+(p.retry.status||"انقطاع اتصال")+")، أعيد المحاولة تلقائيًا بعد "+
+       Math.max(1,Math.round(p.retry.delayMs/1000))+" ثوانٍ (محاولة "+p.retry.attempt+" من "+p.retry.total+
+       ")… كلمات محفوظة حتى الآن: "+p.words+" من هدف 3000–3500، ولن تضيع العظة.";
+     }else{
+      msg.textContent="جارٍ كتابة: "+p.stage+" — كلمات مكتوبة ومحفوظة حتى الآن: "+p.words+" من هدف 3000–3500.";
+     }});
     msg.textContent=r.inRange?
      "اكتملت العظة: "+r.words+" كلمة، داخل النطاق المطلوب. راجع الشواهد قبل الوعظ.":
-     "اكتملت الكتابة لكن العدد الحقيقي "+r.words+" كلمة، خارج النطاق المطلوب رغم محاولات الإكمال/الاختصار. يمكنك تحريرها أو إعادة الكتابة.";
-    showEditor(sermonTitleOf(f),r.text,"عدد الكلمات الفعلي: "+r.words+".");
+     "اكتملت الكتابة لكن العدد الحقيقي "+r.words+" كلمة، خارج النطاق المطلوب رغم محاولات الإكمال/الاختصار. المسودة محفوظة، ويمكنك إكمالها بزر الاستئناف أو تحريرها.";
+    showEditor(sermonTitleOf(f),r.text,"عدد الكلمات الفعلي: "+r.words+".",!r.inRange);
+    if(!r.inRange&&r.words<3000)showResume();
    }catch(e){
-    msg.textContent=e.message;
-   }finally{gen.disabled=false;gen.setAttribute("aria-disabled",aiReady(settings())?"false":"true");}
+    const d=fullDraft();
+    const dw=d&&d.fileId===f.id?countWords(draftTextOf(d)):(e.draftWords||0);
+    setCounter(dw);
+    msg.textContent=e.message+(dw>0?
+     " لم تضيع العظة: مسودتها محفوظة على هذا الجهاز ("+dw+" كلمة). انتظر قليلًا ثم اضغط «أكمل العظة من حيث توقفت».":
+     " لم يُكتب شيء بعد؛ أعد المحاولة بعد قليل.");
+    if(dw>0){
+     showEditor(sermonTitleOf(f),draftTextOf(d),
+      "مسودة غير مكتملة محفوظة محليًا ("+dw+" كلمة) — أكملها بزر الاستئناف أعلاه.",true);
+     showResume();
+    }
+   }finally{
+    gen.disabled=false;gen.setAttribute("aria-disabled",aiReady(settings())?"false":"true");
+    const rb=root.querySelector("#fullResume");if(rb)rb.disabled=false;
+   }
+  };
+  function showResume(){
+   const d=fullDraft();
+   if(!d||d.fileId!==f.id)return;
+   const dw=countWords(draftTextOf(d));
+   if(dw<=0)return;
+   let btn=root.querySelector("#fullResume");
+   if(!btn){
+    btn=document.createElement("button");
+    btn.className="primary";btn.id="fullResume";
+    gen.parentNode.insertBefore(btn,gen);
+   }
+   btn.textContent="أكمل العظة من حيث توقفت ("+dw+" كلمة)";
+   btn.disabled=false;
+   btn.onclick=()=>run(fullDraft());
+  }
+  const resumeBtn0=root.querySelector("#fullResume");
+  if(resumeBtn0)resumeBtn0.onclick=()=>run(fullDraft());
+  const delBtn=root.querySelector("#fullDraftDelete");
+  if(delBtn)delBtn.onclick=()=>{
+   if(!confirm("حذف مسودة العظة المحفوظة ("+draftWords0+" كلمة)؟ لا يمكن التراجع."))return;
+   clearFullDraft(f.id);
+   const banner=root.querySelector("#fullDraftBanner");if(banner)banner.remove();
+   if(resumeBtn0)resumeBtn0.remove();
+   delBtn.remove();setCounter(0);out.innerHTML="";
+   msg.textContent="حُذفت المسودة المحفوظة.";
+  };
+  if(gen)gen.onclick=()=>{
+   const d=fullDraft();
+   if(d&&d.fileId===f.id&&countWords(draftTextOf(d))>0&&
+    !confirm("توجد مسودة محفوظة ("+countWords(draftTextOf(d))+" كلمة). بدء عظة جديدة سيستبدلها. متابعة؟"))return;
+   clearFullDraft(f.id);
+   run(null);
   };
  },{key:"full-sermon-write:"+f.id,returnOnRender:true});
 };
@@ -700,8 +902,9 @@ async function generateAIChecked(s){
  await loadBooks();
  const b=bookByCode(s.code),name=shortName(b),vs=await versesOf(s.code,s.ch,s.from,s.to);
  const user=`جهّز ملف عظة عربيًا كاملًا للنص ${name} ${s.ch}: ${s.from}-${s.to} (فاندايك)${s.occasion&&s.occasion!=="بدون مناسبة محددة"?"، المناسبة: "+s.occasion:""}${s.focus?"، التركيز: "+s.focus:""}.
-الآيات المعطاة من التطبيق حرفيًا:
+نص آيات المقطع معطى لك فعليًا من بيانات الكتاب داخل التطبيق، وهو نص ترجمة فاندايك العربية حرفيًا:
 ${vs.map((v,i)=>(s.from+i)+" "+v).join("\n")}
+دقة الشواهد الكتابية ملزمة: أي آية مقتبسة يجب أن تكون حرفيًا من ترجمة فاندايك العربية حصرًا، لا إعادة صياغة ولا ترجمة أخرى ولا نص من ذاكرة النموذج. اقتبس حرفيًا فقط من نص الآيات المعطاة لك في الموجّه من بيانات الكتاب داخل التطبيق، وضع الشاهد (السفر والإصحاح والآية) بجانب كل اقتباس. ممنوع اختلاق أو تحريف أي شاهد أو آية. إن لم يتوفر نص آية مرجعية إضافية حرفيًا في المعطيات فلا تقتبسها ولا تضع كلامها بين علامتي اقتباس، بل أَحِل إليها بشاهدها فقط أو صِف مضمونها بكلماتك دون علامتي اقتباس.
 راجع ذاتيًا قبل الإخراج: كل شاهد يجب أن يكون موجودًا فعلًا، وفرّق بين النص والتفسير والتطبيق، ونبّه إلى أي خلاف معتبر داخل الحقول المناسبة.
 أعد JSON فقط بهذا الشكل: {"titles":[5 عناوين 3-5 كلمات كلها على نفس الوزن ونفس القافية تمامًا],"intros":[3 مقدمات بالعامية السورية من مشهد يومي وسؤال],"central":"الفكرة المحورية بجملة واحدة","axes":[{"title":"عنوان محور 3 كلمات، وكل عناوين المحاور على نفس الوزن ونفس القافية تمامًا","ref":"الشاهد الدقيق","body":"شرح يميز النص عن التفسير","app":"تطبيق عملي"} x3],"conclusion":"خاتمة ودعوة وصلاة","delivery":{"refrain":"لازمة مسجوعة","transitions":["جملتا انتقال مسجوعتان"],"voice":"إرشادات صوت ووقفات","timing":"خطة توقيت نحو 30 دقيقة","pitfalls":"مزالق تُتجنب"},"context":{"author":"","audience":"","timeplace":"","before":"","after":"","background":""},"refs":[{"code":"رمز سفر إنجليزي مثل ROM","ch":1,"v":1,"note":"سبب الارتباط والتحقق من السياق"}],"original":[{"word":"كلمة مفتاحية واردة فعلًا في المقطع","translit":"","strong":"G0000","lang":"يونانية أو عبرية","meaning":"","occ":"مواضع ورود","use":"خدمتها للعظة"}],"commentaries":[{"name":"مفسر معتمد دون اقتباس مختلق","source":"مصدره — ملخص بتصرف","text":"ملخص أمين أو تنبيه للمراجعة"}],"maps":{"timeline":[["الزمن","الحدث","ملاحظة"]],"places":[["المكان","وصفه وعلاقته بالنص"]]}}`;
  const text=await callAI([{role:"user",content:user}],{temperature:0.45});
@@ -746,5 +949,5 @@ generateFile=async function(s){
  return made;
 };
 window.SERMON_AI={settings,systemPrompt,DEFAULT_PROMPT,CORE_GUARDRAILS,callAI,validateRefs,qaHistory,
- PROVIDERS,providerOf,aiReady,aiStatusText,countWords,generateFullSermon,fullSermons,localOutlineText};
+ PROVIDERS,providerOf,aiReady,aiStatusText,countWords,generateFullSermon,fullSermons,localOutlineText,fullDraft,clearFullDraft,draftTextOf,altModelHint};
 })();
