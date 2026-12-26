@@ -309,7 +309,15 @@ async function recList(fileId){const db=await idb();return new Promise((res,rej)
 async function recDelete(id){const db=await idb();return new Promise((res,rej)=>{
  const tx=db.transaction("rec","readwrite");tx.objectStore("rec").delete(id);
  tx.oncomplete=res;tx.onerror=()=>rej(tx.error);});}
-let _rec=null,_recTimer=null;
+let _rec=null,_recTimer=null,_recStream=null,_recStarting=false;
+function micErrorText(e){
+ const n=(e&&e.name)||String(e||"");
+ if(n==="NotAllowedError"||n==="SecurityError")return "رُفض إذن الميكروفون. الحل: اضغط أيقونة القفل/الإعدادات بجانب رابط الموقع في Chrome، فعّل «الميكروفون» لهذا الموقع، ثم أعد المحاولة. وإن كنت داخل التطبيق المثبّت: إعدادات الهاتف ← التطبيقات ← Chrome/المتصفح ← الأذونات ← الميكروفون ← سماح.";
+ if(n==="NotFoundError"||n==="OverconstrainedError")return "لا ميكروفون متاحًا على الجهاز أو مشغول بتطبيق آخر. أغلق أي مكالمة/تسجيل آخر، انزع سماعة البلوتوث إن علقت، ثم أعد المحاولة.";
+ if(n==="NotReadableError"||n==="AbortError")return "تعذّرت قراءة الميكروفون (قد يكون مشغولًا أو محجوبًا من النظام). أغلق التطبيقات التي تستعمل الصوت وأعد المحاولة، أو أعد تشغيل المتصفح.";
+ if(n==="TypeError")return "المتصفح لا يتيح الميكروفون هنا؛ افتح رابط التطبيق في Chrome مباشرة (لا داخل متصفح تطبيق آخر) وتأكد أن الرابط يبدأ بـ https.";
+ return "تعذّر بدء التسجيل ("+n+"). أعد المحاولة، وإن تكرر افتح التطبيق في Chrome وفعّل إذن الميكروفون من إعدادات الموقع.";
+}
 async function refreshRecList(f){
  const box=$("#recList");if(!box)return;
  try{const list=await recList(f.id);
@@ -324,25 +332,42 @@ async function refreshRecList(f){
 }
 async function toggleRecord(f){
  const btn=$("#recBtn"),time=$("#recTime");
- if(_rec){_rec.stop();return;}
- if(!navigator.mediaDevices||!window.MediaRecorder){
-  toast("التسجيل غير مدعوم في هذا المتصفح؛ افتح التطبيق من Chrome");return;}
+ const msg=t=>{let m=$("#recMsg");if(!m&&btn){m=document.createElement("p");m.id="recMsg";m.className="mut";m.setAttribute("aria-live","polite");btn.after(m);}if(m)m.textContent=t;};
+ if(_rec){try{_rec.stop();}catch(e){}return;}
+ if(_recStarting)return;
+ if(!window.isSecureContext){msg("التسجيل يحتاج رابطًا آمنًا https؛ افتح رابط التطبيق الرسمي في Chrome.");return;}
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!window.MediaRecorder){
+  msg("التسجيل غير مدعوم في هذا المتصفح؛ افتح رابط التطبيق في Chrome على الهاتف ثم أعد المحاولة.");return;}
+ _recStarting=true;if(btn){btn.disabled=true;btn.textContent="🎤 بانتظار إذن الميكروفون…";}
+ msg("سيطلب المتصفح إذن الميكروفون الآن؛ اضغط «سماح» ليبدأ التسجيل.");
  let stream;
- try{stream=await navigator.mediaDevices.getUserMedia({audio:true});}
- catch(e){toast("لم يُمنح إذن الميكروفون؛ فعّله من إعدادات المتصفح للموقع ثم أعد المحاولة");return;}
+ try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});}
+ catch(e){_recStarting=false;if(btn){btn.disabled=false;btn.textContent="● ابدأ التسجيل";}msg(micErrorText(e));toast("لم يبدأ التسجيل — اقرأ سبب الحل أسفل الزر");return;}
+ _recStream=stream;
  const chunks=[],t0=Date.now();
- _rec=new MediaRecorder(stream);
- _rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
+ const mime=["audio/webm;codecs=opus","audio/webm","audio/mp4","audio/ogg"].find(m=>{try{return MediaRecorder.isTypeSupported(m);}catch(e){return false;}});
+ try{_rec=mime?new MediaRecorder(stream,{mimeType:mime}):new MediaRecorder(stream);}
+ catch(e){stream.getTracks().forEach(t=>t.stop());_recStarting=false;if(btn){btn.disabled=false;btn.textContent="● ابدأ التسجيل";}msg(micErrorText(e));return;}
+ _rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data);};
+ _rec.onerror=e=>{msg("حدث خطأ أثناء التسجيل؛ أوقف وحاول من جديد. إن تكرر، أغلق تطبيقات الصوت الأخرى.");};
  _rec.onstop=async()=>{
-  clearInterval(_recTimer);stream.getTracks().forEach(t=>t.stop());
-  const blob=new Blob(chunks,{type:_rec.mimeType||"audio/webm"});
-  await recSave({id:"r"+Date.now(),fileId:f.id,date:Date.now(),
-   duration:(Date.now()-t0)/1000,blob});
-  _rec=null;btn.textContent="● ابدأ التسجيل";time.textContent="00:00";
-  toast("حُفظ التسجيل على هاتفك");refreshRecList(f);};
- _rec.start();btn.textContent="■ أوقف واحفظ";
+  clearInterval(_recTimer);stream.getTracks().forEach(t=>t.stop());_recStream=null;
+  const blob=new Blob(chunks,{type:(_rec&&_rec.mimeType)||mime||"audio/webm"});
+  _rec=null;_recStarting=false;
+  if(btn){btn.disabled=false;btn.textContent="● ابدأ التسجيل";}
+  if(time)time.textContent="00:00";
+  if(!blob.size){msg("لم يُلتقط أي صوت؛ تأكد أن الميكروفون غير مكتوم وقرّب الهاتف ثم أعد المحاولة.");return;}
+  try{await recSave({id:"r"+Date.now(),fileId:f.id,date:Date.now(),duration:(Date.now()-t0)/1000,blob});
+   msg("حُفظ التسجيل على هاتفك.");toast("حُفظ التسجيل على هاتفك");refreshRecList(f);}
+  catch(e){msg("سُجّل الصوت لكن تعذّر حفظه (قد تكون مساحة الهاتف ممتلئة): "+e.message);}
+ };
+ try{_rec.start(1000);}catch(e){stream.getTracks().forEach(t=>t.stop());_rec=null;_recStarting=false;
+  if(btn){btn.disabled=false;btn.textContent="● ابدأ التسجيل";}msg(micErrorText(e));return;}
+ _recStarting=false;
+ if(btn){btn.disabled=false;btn.textContent="■ أوقف واحفظ";}
+ msg("🔴 يُسجَّل الآن… تكلّم، ثم اضغط «أوقف واحفظ».");
  _recTimer=setInterval(()=>{const s=Math.floor((Date.now()-t0)/1000);
-  time.textContent=String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0");},500);
+  if(time)time.textContent=String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0");},500);
 }
 
 /* ---------- وضع المنبر ---------- */
@@ -446,15 +471,79 @@ wireOriginal=function(root){
   const w=_wordCards[+b.dataset.speak];if(!w)return;
   speakWord(w);});
 };
-function speakWord(w){
- if(!window.speechSynthesis){toast("النطق الصوتي غير مدعوم في هذا المتصفح؛ النطق المكتوب: "+(w.pron||w.tr));return;}
- const lang=(w.lang||"").includes("عبرية")||(w.lang||"").includes("آرامية")?"he-IL":"el-GR";
- const voices=speechSynthesis.getVoices();
- const has=voices.some(v=>v.lang&&v.lang.startsWith(lang.slice(0,2)));
- const u=new SpeechSynthesisUtterance(has?w.form:(w.pron||w.tr||w.form));
- u.lang=has?lang:"ar-SA";u.rate=0.75;
- speechSynthesis.cancel();speechSynthesis.speak(u);
- if(!has)toast("لا صوت "+(lang==="he-IL"?"عبري":"يوناني")+" على الهاتف؛ نُطق النطق المكتوب: "+(w.pron||w.tr));
+function loadVoices(){
+ return new Promise(res=>{
+  if(!window.speechSynthesis)return res([]);
+  let v=speechSynthesis.getVoices();
+  if(v&&v.length)return res(v);
+  let done=false;const fin=()=>{if(!done){done=true;res(speechSynthesis.getVoices()||[]);}};
+  speechSynthesis.addEventListener("voiceschanged",fin,{once:true});
+  setTimeout(fin,1500);
+ });
+}
+function pickVoice(voices,lang){
+ const L=lang.toLowerCase(),pre=L.slice(0,2);
+ return voices.find(v=>(v.lang||"").toLowerCase()===L)
+  ||voices.find(v=>(v.lang||"").toLowerCase().startsWith(pre+"-"))
+  ||voices.find(v=>(v.lang||"").toLowerCase().startsWith(pre))
+  ||null;
+}
+function speakText(text,lang,voice,rate){
+ return new Promise((res,rej)=>{
+  const u=new SpeechSynthesisUtterance(text);
+  u.lang=lang;if(voice)u.voice=voice;u.rate=rate||0.8;u.pitch=1;
+  let settled=false;const ok=()=>{if(!settled){settled=true;res(true);}};
+  u.onend=ok;u.onerror=e=>{if(!settled){settled=true;
+   if(e.error==="interrupted"||e.error==="canceled")res(false);else rej(new Error(e.error||"speech-error"));}};
+  try{speechSynthesis.cancel();speechSynthesis.resume();speechSynthesis.speak(u);}catch(e){rej(e);return;}
+  setTimeout(()=>{if(!settled&&!speechSynthesis.speaking&&!speechSynthesis.pending)ok();},4000);
+ });
+}
+function speakHelpBox(w,langName,translit,closeVoice){
+ let box=$("#speakHelp");if(box)box.remove();
+ box=document.createElement("div");box.id="speakHelp";box.className="card";
+ box.setAttribute("role","dialog");box.setAttribute("aria-live","polite");
+ box.style.cssText="position:fixed;inset:auto 12px 12px 12px;z-index:9999;max-height:75vh;overflow:auto;box-shadow:0 8px 40px rgba(0,0,0,.45)";
+ box.innerHTML=`<h3>🔊 نطق الكلمة ${langName==="يوناني"?"اليونانية":"العبرية"}</h3>
+ <p><b class="gold" style="font-size:24px">${esc(w.form||"")}</b></p>
+ <p>النطق المكتوب صوتيًا: <b dir="ltr">${esc(translit||"—")}</b>${w.pron&&w.tr&&w.pron!==w.tr?` <span class="mut">(${esc(w.pron)})</span>`:""}</p>
+ <p class="mut">لا صوت ${langName} مثبّت على هذا الهاتف، فلا يستطيع التطبيق نطق الحروف الأصلية بنفسه. البديل الآن: نطق الكتابة الصوتية بصوت قريب متاح (تقريبي، لا يغني عن الصوت الأصلي)، أو تثبيت الصوت ${langName} مرة واحدة:</p>
+ <ol style="line-height:1.9">
+ <li>افتح <b>إعدادات الهاتف</b> ← <b>إمكانية الوصول</b> (أو الإدارة العامة) ← <b>تحويل النص إلى كلام</b>.</li>
+ <li>اختر محرك <b>Google لتحويل النص إلى كلام</b> ← أيقونة الترس ⚙️ ← <b>تثبيت بيانات الصوت</b>.</li>
+ <li>اختر <b>${langName==="يوناني"?"اليونانية (Ελληνικά)":"العبرية (עברית)"}</b> ونزّل صوتها، ثم ارجع للتطبيق واضغط «انطق الكلمة» من جديد.</li>
+ </ol>
+ <p class="mut">إن لم تجد الخيار: حدّث تطبيق «خدمات الصوت من Google» من متجر Play، أو جرّب من Chrome بدل متصفح آخر.</p>
+ ${closeVoice?'<button class="primary" id="speakCloseVoice">انطق الكتابة الصوتية بصوت قريب (تقريبي)</button>':""}
+ <button id="speakHelpClose">إغلاق</button>`;
+ document.body.appendChild(box);
+ box.querySelector("#speakHelpClose").onclick=()=>box.remove();
+ const cb=box.querySelector("#speakCloseVoice");
+ if(cb)cb.onclick=async()=>{try{await speakText(translit,closeVoice.lang,closeVoice,0.75);
+  toast("نُطقت الكتابة الصوتية بصوت "+(closeVoice.lang||"")+" — نطق تقريبي");}
+  catch(e){toast("تعذّر النطق القريب أيضًا؛ ارفع صوت الهاتف وأعد المحاولة");}};
+ return box;
+}
+async function speakWord(w){
+ const isHeb=(w.lang||"").includes("عبرية")||(w.lang||"").includes("آرامية");
+ const lang=isHeb?"he-IL":"el-GR",langName=isHeb?"عبري":"يوناني";
+ const translit=w.tr||w.pron||w.form||"";
+ if(!window.speechSynthesis||!window.SpeechSynthesisUtterance){
+  toast("النطق الصوتي غير مدعوم في هذا المتصفح؛ النطق المكتوب: "+translit);
+  speakHelpBox(w,langName,translit,null);return;}
+ const voices=await loadVoices();
+ const voice=pickVoice(voices,lang);
+ if(voice){
+  try{await speakText(w.form,lang,voice,0.75);
+   toast("نُطقت الكلمة بصوت "+langName+" ("+(voice.name||voice.lang)+") — النطق المكتوب: "+translit);}
+  catch(e){toast("تعذّر إخراج الصوت؛ ارفع صوت الهاتف، أوقف أي صوت آخر، واضغط «انطق الكلمة» من جديد");
+   speakHelpBox(w,langName,translit,pickVoice(voices,"ar")||pickVoice(voices,"en"));}
+  return;
+ }
+ const close=pickVoice(voices,"ar")||pickVoice(voices,"en")||voices[0]||null;
+ speakHelpBox(w,langName,translit,close);
+ toast("لا صوت "+langName+" على الهاتف؛ النطق المكتوب: "+translit+" — انظر البدائل أسفل الشاشة");
+ if(close){try{await speakText(translit,close.lang,close,0.75);}catch(e){}}
 }
 
 /* ---------- 8) خرائط تفاعلية وخط زمني بصري ---------- */
@@ -695,27 +784,61 @@ async function parseVoiceRef(text){
 function voiceRefHtml(){
  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
  return `<div class="card"><h2>🎤 بحث بالشاهد الصوتي</h2>
- <p class="mut">قل أو اكتب الشاهد: «رومية عشرة تسعة» أو «رومية 10: 9» أو «مزمور ثلاثة وعشرون واحد»، فيفتح النص ودراسته.${SR?"":" التعرف الصوتي غير متاح في هذا المتصفح، فاستخدم الكتابة."}</p>
+ <p class="mut">قل أو اكتب الشاهد: «رومية عشرة تسعة» أو «رومية 10: 9» أو «مزمور ثلاثة وعشرون واحد»، فيفتح النص ودراسته.${SR?" سيطلب المتصفح إذن الميكروفون أول مرة؛ اضغط «سماح».":" التعرف الصوتي غير متاح في هذا المتصفح، فاستخدم الكتابة أو افتح التطبيق في Chrome."}</p>
  <div class="row"><input id="voiceRefQ" placeholder="رومية عشرة تسعة">
  ${SR?'<button id="voiceRefBtn" class="primary" style="flex:0 0 auto">🎤 تحدّث</button>':""}</div>
  <button id="voiceRefGo">افتح النص ودراسته</button>
- <div id="voiceRefMsg" class="mut"></div></div>`;
+ <div id="voiceRefMsg" class="mut" aria-live="polite"></div></div>`;
 }
+let _voiceRec=null;
 function wireVoiceRef(){
+ const msg=t=>{const m=$("#voiceRefMsg");if(m)m.textContent=t;};
  const go=async()=>{
   const q=$("#voiceRefQ").value;
   const p=await parseVoiceRef(q);
-  if(!p){$("#voiceRefMsg").textContent="لم أفهم الشاهد؛ جرّب: رومية عشرة تسعة، أو رومية 10: 9";return;}
+  if(!p){msg("لم أفهم الشاهد؛ جرّب: رومية عشرة تسعة، أو رومية 10: 9");return;}
   saveLastPassage(p);state.passage=p;state.view="passageStudy";render();window.scrollTo(0,0);};
  const g=$("#voiceRefGo");if(g)g.onclick=go;
  const b=$("#voiceRefBtn");
- if(b)b.onclick=()=>{
+ if(!b)return;
+ const errText=err=>{
+  if(err==="not-allowed"||err==="service-not-allowed")return "رُفض إذن الميكروفون. الحل: أيقونة القفل/الإعدادات بجانب رابط الموقع في Chrome ← فعّل «الميكروفون»، ثم اضغط «تحدّث» من جديد. أو اكتب الشاهد في الخانة.";
+  if(err==="no-speech")return "لم أسمع صوتًا؛ قرّب الهاتف وتكلّم بوضوح بعد ظهور «أستمع»، أو اكتب الشاهد.";
+  if(err==="audio-capture")return "تعذّر الوصول للميكروفون؛ أغلق أي مكالمة/تسجيل آخر وتأكد أن الميكروفون غير مكتوم، ثم أعد المحاولة أو اكتب الشاهد.";
+  if(err==="network")return "التعرف الصوتي يحتاج إنترنت في هذا المتصفح؛ تحقق من الاتصال وأعد المحاولة، أو اكتب الشاهد.";
+  if(err==="language-not-supported")return "لغة التعرف غير مدعومة هنا؛ جرّبنا بديلًا عربيًا آخر، وإن استمر اكتب الشاهد أو حدّث Chrome وخدمات الصوت من Google.";
+  if(err==="aborted")return "أُوقف الاستماع؛ اضغط «تحدّث» للمحاولة من جديد أو اكتب الشاهد.";
+  return "تعذّر التعرف الصوتي ("+err+")؛ أعد المحاولة أو اكتب الشاهد في الخانة.";
+ };
+ b.onclick=()=>{
+  if(_voiceRec){try{_voiceRec.stop();}catch(e){}return;}
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-  const rec=new SR();rec.lang="ar-SY";rec.interimResults=false;
-  $("#voiceRefMsg").textContent="أستمع… قل الشاهد الآن";
-  rec.onresult=e=>{$("#voiceRefQ").value=e.results[0][0].transcript;go();};
-  rec.onerror=e=>{$("#voiceRefMsg").textContent="تعذّر التعرف الصوتي ("+e.error+")؛ اكتب الشاهد بدلاً من ذلك.";};
-  rec.start();};
+  if(!SR){msg("التعرف الصوتي غير متاح في هذا المتصفح؛ اكتب الشاهد أو افتح التطبيق في Chrome.");return;}
+  if(!window.isSecureContext){msg("التعرف الصوتي يحتاج رابطًا آمنًا https؛ افتح رابط التطبيق الرسمي في Chrome، أو اكتب الشاهد.");return;}
+  const langs=["ar-SY","ar-SA","ar-EG","ar"];let li=0,got=false;
+  const start=()=>{
+   const rec=new SR();_voiceRec=rec;
+   rec.lang=langs[li];rec.interimResults=true;rec.maxAlternatives=3;rec.continuous=false;
+   b.textContent="■ أوقف الاستماع";msg("🎤 أستمع الآن… قل الشاهد، مثل: رومية عشرة تسعة");
+   rec.onresult=e=>{
+    let interim="",final="";
+    for(const r of e.results){if(r.isFinal)final+=r[0].transcript;else interim+=r[0].transcript;}
+    const q=$("#voiceRefQ");if(q)q.value=(final||interim).trim();
+    if(final.trim()){got=true;msg("سمعت: «"+final.trim()+"» — أفتح النص…");go();}
+    else if(interim.trim())msg("🎤 أستمع… "+interim.trim());
+   };
+   rec.onerror=e=>{
+    if(e.error==="language-not-supported"&&li<langs.length-1){li++;_voiceRec=null;start();return;}
+    msg(errText(e.error));
+   };
+   rec.onend=()=>{if(_voiceRec===rec)_voiceRec=null;b.textContent="🎤 تحدّث";
+    if(!got&&$("#voiceRefMsg")&&$("#voiceRefMsg").textContent.startsWith("🎤 أستمع"))
+     msg("انتهى الاستماع دون شاهد واضح؛ اضغط «تحدّث» وحاول من جديد أو اكتب الشاهد.");};
+   try{rec.start();}
+   catch(e){_voiceRec=null;b.textContent="🎤 تحدّث";msg(errText("aborted"));}
+  };
+  start();
+ };
 }
 
 /* ---------- تثبيت + آخر نص + نسخ احتياطي ---------- */
