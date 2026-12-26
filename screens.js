@@ -13,7 +13,7 @@ body.screen-detail .app-logo{display:none}
 `;
 document.head.appendChild(style);
 
-let navStack=[],navIndex=-1,current=null,suppress=false,renderSeq=0;
+let navStack=[],navIndex=-1,current=null,suppress=false,renderSeq=0,navBusy=false;
 const clone=x=>x==null?x:JSON.parse(JSON.stringify(x));
 function relevantState(){
  return {view:state.view,fileId:state.fileId||null,tab:state.tab||null,
@@ -92,7 +92,7 @@ function postProcess(entry){
  }
 }
 async function showEntry(entry,mode){
- const seq=++renderSeq;current=entry;
+ const seq=++renderSeq;current=entry;navBusy=true;
  if(document.body)document.body.classList.toggle("screen-detail",!entry.root);
  // الكتم للاستدعاء المتزامن الأول فقط (حتى لا تُسجَّل العروض الداخلية مرتين)،
  // ولا يبتلع نقرة مستخدم أثناء اكتمال رسم غير متزامن.
@@ -103,6 +103,7 @@ async function showEntry(entry,mode){
  await renderPromise;
  if(seq!==renderSeq)return;
  postProcess(entry);
+ navBusy=false;
  const y=mode==="restore"||mode==="preserve"?(entry.scroll||0):0;
  if(mode==="top"){
   const target=document.querySelector("#app .screen-back,#app .back,#app h1");
@@ -126,6 +127,18 @@ function commit(entry,replace){
  current=entry;
  return entry;
 }
+async function jumpToExisting(key){
+ for(let i=navIndex-1;i>=0;i--){
+  if(navStack[i]&&navStack[i].key===key){
+   captureForm(current);navIndex=i;
+   navStack=navStack.slice(0,i+1);
+   try{history.replaceState({__screenIndex:navIndex},"","#/screen/"+navIndex);}catch(e){}
+   await showEntry(navStack[navIndex],"restore");
+   return true;
+  }
+ }
+ return false;
+}
 const _renderUnderlying=render;
 function makeStateEntry(snap){
  const entry={kind:"state",key:stateKey(snap),root:isRootState(snap),scroll:0,
@@ -135,6 +148,10 @@ function makeStateEntry(snap){
 }
 async function openScreen(title,html,wire,opts){
  opts=opts||{};
+ if(opts.key&&current&&current.key===opts.key&&!opts.replace){
+  await showEntry(current,"preserve");return current;
+ }
+ if(opts.key&&await jumpToExisting(opts.key))return current;
  const entry={kind:"custom",key:opts.key||("custom:"+title+":"+Date.now()),
   title:title,root:false,scroll:0,underlyingKey:current?current.key:null,
   returnOnRender:!!opts.returnOnRender,stateSnapshot:clone(relevantState())};
@@ -160,6 +177,7 @@ render=async function(){
   captureForm(current);current.stateSnapshot=clone(snap);
   await showEntry(current,"preserve");return;
  }
+ if(await jumpToExisting(key))return;
  if(current&&current.kind==="custom"&&current.returnOnRender&&current.underlyingKey===key){
   const entry=makeStateEntry(snap);entry.scroll=current.returnScroll||0;
   commit(entry,true);await showEntry(entry,"restore");return;
@@ -205,9 +223,20 @@ offlineCoreFiles=function(){
 };
 
 async function goBack(){
- if(navIndex<=0)return false;
+ if(navIndex<=0||navBusy)return false;
  if(current&&current.historyPushed&&history.state&&history.state.__screenIndex===navIndex){
-  history.back();return true;
+  navBusy=true;
+  history.back();
+  // إن لم يصل popstate (حالة تاريخ غير متطابقة) اصعد داخليًا حتى لا يعلق الرجوع
+  setTimeout(async()=>{
+   if(navBusy&&history.state&&history.state.__screenIndex===navIndex){
+    navBusy=false;
+    captureForm(current);navIndex--;
+    try{history.replaceState({__screenIndex:navIndex},"","#/screen/"+navIndex);}catch(e){}
+    await showEntry(navStack[navIndex],"restore");
+   }
+  },350);
+  return true;
  }
  captureForm(current);navIndex--;
  try{history.replaceState({__screenIndex:navIndex},"","#/screen/"+navIndex);}catch(e){}
@@ -228,8 +257,21 @@ window.addEventListener("popstate",async e=>{
   if(close)close.click();else pulpit.remove();
   return;
  }
- if(target==null||target===navIndex||!navStack[target])return;
+ if(target==null||target===navIndex||!navStack[target]){navBusy=false;return;}
  captureForm(current);navIndex=target;
+ await showEntry(navStack[navIndex],"restore");
+});
+window.addEventListener("hashchange",async()=>{
+ const m=String(location.hash||"").match(/^#\/screen\/(\d+)$/);
+ if(!m)return;
+ const target=+m[1];
+ if(target===navIndex)return;
+ if(!navStack[target]){
+  try{history.replaceState({__screenIndex:navIndex},"","#/screen/"+navIndex);}catch(e){}
+  return;
+ }
+ captureForm(current);navIndex=target;
+ try{history.replaceState({__screenIndex:navIndex},"","#/screen/"+navIndex);}catch(e){}
  await showEntry(navStack[navIndex],"restore");
 });
 // وضع المنبر: طبقة كاملة، وزر رجوع الهاتف يغلقها وحدها

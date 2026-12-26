@@ -104,6 +104,16 @@ live.id="screenLive";live.className="sr-only";live.setAttribute("aria-live","pol
 document.body.appendChild(live);
 try{console.info("© 2026 مساعد بناء العظات — Gado · S.R.S · فكرة Samuel Samaan — https://jaberjubran58-ux.github.io/sermon-assistant/");}catch(e){}
 
+// منع تكرار نفس الملف عند الحفظ (دون حذف أي ملف مختلف)
+if(typeof saveFiles==="function"&&typeof files!=="undefined"){
+ const _saveFiles=saveFiles;
+ saveFiles=function(){
+  const seen=new Set();
+  files=files.filter(f=>{if(!f||!f.id)return true;
+   if(seen.has(f.id))return false;seen.add(f.id);return true;});
+  _saveFiles();
+ };
+}
 const sectionCache=new Map();
 const cleanText=s=>String(s||"").replace(/\s+/g," ").trim();
 function titleOf(node,fallback){
@@ -153,6 +163,92 @@ function aboutButton(menu){
   window.openScreen("حول التطبيق والحقوق",clone,null,{key:"about",returnOnRender:true});
  });
  b.dataset.aboutLauncher="1";menu.appendChild(b);
+}
+function fileSearchText(f){
+ if(!f)return "";
+ const title=(f.edited&&f.edited.title)||(f.titles&&f.titles[f.chosenTitle])||"";
+ return [f.bookName,f.book,f.chapter,f.from,f.to,title,f.occasion,f.focus,f.central]
+  .filter(x=>x!=null).join(" ");
+}
+function wireSavedFiles(app){
+ const input=app.querySelector("#fileSearch");
+ const saved=app.querySelector("#saved");
+ if(!input||!saved)return;
+ const buttons=[...saved.querySelectorAll("[data-open]")];
+ // تمييز الملفات ذات العنوان نفسه بتركيزها، وإخفاء المطابق تمامًا في العرض فقط
+ const byLabel=new Map(),seenSig=new Map();
+ buttons.forEach(b=>{
+  const f=(typeof files!=="undefined")?files.find(x=>x.id===b.dataset.open):null;
+  const label=cleanText(b.textContent);
+  if(!byLabel.has(label))byLabel.set(label,[]);
+  byLabel.get(label).push([b,f]);
+  const sig=f?JSON.stringify([f.book,f.chapter,f.from,f.to,f.occasion||"",f.focus||"",
+   (f.edited&&f.edited.title)||(f.titles&&f.titles[f.chosenTitle])||"",f.central||""]):b.dataset.open;
+  if(seenSig.has(sig)){b.dataset.duplicateHidden="1";}
+  else seenSig.set(sig,b);
+ });
+ byLabel.forEach(group=>{
+  if(group.length<2)return;
+  group.forEach(([b,f])=>{
+   if(f&&f.focus&&!b.textContent.includes(f.focus))
+    b.textContent=cleanText(b.textContent)+" — تركيز: "+f.focus;
+  });
+ });
+ let empty=saved.parentElement.querySelector("#fileSearchEmpty");
+ if(!empty){
+  empty=document.createElement("p");
+  empty.id="fileSearchEmpty";empty.className="mut";empty.style.display="none";
+  empty.textContent="لا ملفات مطابقة لبحثك. جرّب اسم سفر أو عنوانًا أو تركيزًا آخر.";
+  saved.after(empty);
+ }
+ const apply=()=>{
+  const q=(typeof norm==="function"?norm(input.value):input.value.trim());
+  let shown=0;
+  buttons.forEach(b=>{
+   const f=(typeof files!=="undefined")?files.find(x=>x.id===b.dataset.open):null;
+   const hay=(typeof norm==="function"?norm(fileSearchText(f)):fileSearchText(f));
+   const show=!b.dataset.duplicateHidden&&(!q||hay.includes(q));
+   b.style.display=show?"":"none";
+   if(show)shown++;
+  });
+  empty.style.display=shown?"none":"";
+ };
+ input.oninput=apply;
+ apply();
+}
+function dedupeSearchResults(app){
+ const out=app.querySelector("#searchOut");
+ if(!out)return;
+ const run=()=>{
+  const seen=new Map(),byLabel=new Map();
+  const items=[...out.querySelectorAll("[data-file]")].map(b=>{
+   const f=(typeof files!=="undefined")?files.find(x=>x.id===b.dataset.file):null;
+   const sig=f?JSON.stringify([f.book,f.chapter,f.from,f.to,f.occasion||"",f.focus||"",
+    (f.edited&&f.edited.title)||(f.titles&&f.titles[f.chosenTitle])||"",f.central||""])
+    :cleanText(b.textContent);
+   return {b,f,sig,label:cleanText(b.textContent).replace(/ — تركيز:.*$/,"")};
+  });
+  items.forEach(it=>{
+   if(seen.has(it.sig)){it.b.style.display="none";it.hidden=true;}
+   else{seen.set(it.sig,it);it.b.style.display="";}
+  });
+  items.filter(it=>!it.hidden).forEach(it=>{
+   if(!byLabel.has(it.label))byLabel.set(it.label,[]);
+   byLabel.get(it.label).push(it);
+  });
+  byLabel.forEach(group=>{
+   if(group.length<2)return;
+   group.forEach(it=>{
+    if(it.f&&it.f.focus&&!it.b.textContent.includes(it.f.focus))
+     it.b.textContent=it.label+" — تركيز: "+it.f.focus;
+   });
+  });
+ };
+ run();
+ if(!out.dataset.uiDedupeObserved){
+  out.dataset.uiDedupeObserved="1";
+  new MutationObserver(run).observe(out,{childList:true});
+ }
 }
 function enhanceA11y(scope){
  scope.querySelectorAll("table.cmp").forEach(t=>{
@@ -325,6 +421,12 @@ function enhanceFile(app,entry){
   if(b.classList.contains("on"))item.classList.add("on");
   menu.appendChild(item);
  });
+ const fileForFull=(typeof files!=="undefined")?files.find(x=>x.id===state.fileId):null;
+ if(fileForFull&&typeof window.openFullSermon==="function"){
+  menu.appendChild(launcher("✍️ اكتب عظة كاملة وفق النص (3000–3500 كلمة)",()=>{
+   window.openFullSermon(fileForFull);
+  }));
+ }
  if(notesCard){
   menu.appendChild(launcher("📝 ملاحظاتي على العظة",()=>{
    window.openScreen("ملاحظاتي على العظة",notesBox,null,
@@ -451,7 +553,7 @@ window.__enhanceScreen=function(entry,app){
  if(footer)footer.style.display=entry.root?"":"none";
  const marker=app.firstElementChild;
  if(marker&&marker.dataset&&marker.dataset.uiEnhanced===entry.key){
-  enhanceA11y(app);return;
+  wireSavedFiles(app);dedupeSearchResults(app);enhanceA11y(app);return;
  }
  if(marker&&marker.dataset)marker.dataset.uiEnhanced=entry.key;
  enhanceA11y(app);
@@ -480,6 +582,8 @@ window.__enhanceScreen=function(entry,app){
    new MutationObserver(()=>buttonifyTimelineBig(app)).observe(list,{childList:true,subtree:true});
   }
  }
+ wireSavedFiles(app);
+ dedupeSearchResults(app);
  enhanceA11y(app);
  const heading=app.querySelector("h1,h2");
  if(heading)live.textContent=cleanText(heading.textContent);

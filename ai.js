@@ -37,6 +37,50 @@ function validEndpoint(url){
   return u.protocol==="https:"||u.hostname==="localhost"||u.hostname==="127.0.0.1";
  }catch(e){return false;}
 }
+const PROVIDERS={
+ gemini:{label:"Google Gemini — فيه خطة مجانية (الأسهل للبدء)",
+  url:"https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+  model:"gemini-2.5-flash",keyUrl:"https://aistudio.google.com/apikey",
+  steps:["افتح رابط مفاتيح Gemini في الأسفل وسجّل دخولك بحساب Google.",
+   "اضغط «Create API key» (إنشاء مفتاح) واختر مشروعًا أو أنشئ مشروعًا جديدًا.",
+   "انسخ المفتاح الذي يظهر، وارجع إلى هنا والصقه في خانة «المفتاح الخاص بك».",
+   "فعّل خيار الاستعمال، ثم اضغط «حفظ الإعدادات» وبعدها «اختبار الاتصال الآن».",
+   "لا ترسل المفتاح في أي محادثة، ولا تشاركه مع أحد؛ الصقه هنا فقط."]},
+ openai:{label:"OpenAI — مدفوع غالبًا",
+  url:"https://api.openai.com/v1/chat/completions",
+  model:"gpt-4o-mini",keyUrl:"https://platform.openai.com/api-keys",
+  steps:["افتح رابط مفاتيح OpenAI في الأسفل وسجّل دخولك.",
+   "أنشئ مفتاحًا جديدًا وانسخه فورًا؛ لن يظهر كاملًا مرة ثانية.",
+   "الصقه هنا، وفعّل الاستعمال، واحفظ، ثم اختبر الاتصال.",
+   "ضع حد إنفاق شهريًا من إعدادات حسابك، ولا ترسل المفتاح في أي محادثة."]},
+ openrouter:{label:"OpenRouter — بوابة نماذج متعددة",
+  url:"https://openrouter.ai/api/v1/chat/completions",
+  model:"openai/gpt-4o-mini",keyUrl:"https://openrouter.ai/keys",
+  steps:["افتح رابط مفاتيح OpenRouter في الأسفل وسجّل دخولك.",
+   "أنشئ مفتاحًا جديدًا وانسخه، ثم الصقه هنا.",
+   "فعّل الاستعمال واحفظ واختبر الاتصال. يمكنك تغيير الموديل لاحقًا من خانة الموديل.",
+   "لا ترسل المفتاح في أي محادثة."]},
+ custom:{label:"خدمة أخرى متوافقة مع OpenAI — إدخال يدوي",
+  url:"",model:"",keyUrl:"",
+  steps:["الصق رابط خدمة متوافقًا مع OpenAI يبدأ بـ https:// وينتهي عادة بـ /chat/completions.",
+   "اكتب اسم الموديل كما تعطيه الخدمة، والصق مفتاحك، وفعّل الاستعمال، واحفظ، ثم اختبر الاتصال."]}
+};
+function providerOf(s){
+ if(s&&s.provider&&PROVIDERS[s.provider])return s.provider;
+ const url=(s&&s.url)||"";
+ for(const k of Object.keys(PROVIDERS))
+  if(PROVIDERS[k].url&&url===PROVIDERS[k].url)return k;
+ return url?"custom":"gemini";
+}
+function aiReady(s){s=s||settings();return !!(s.enabled&&s.key&&s.url&&validEndpoint(s.url));}
+function aiStatusText(s){
+ s=s||settings();
+ if(aiReady(s))return "مفعّل وجاهز للإرسال عند ضغطك زر الإرسال.";
+ if(!s.enabled)return "غير مفعّل بعد: فعّله من إعدادات الربط.";
+ if(!s.key)return "لا يوجد مفتاح محفوظ بعد: أضف مفتاحك من إعدادات الربط.";
+ if(!s.url)return "لا يوجد رابط خدمة محفوظ: اختر خدمة من إعدادات الربط.";
+ return "رابط الخدمة غير صالح: يجب أن يبدأ بـ https://.";
+}
 async function callAI(messages,opts){
  opts=opts||{};
  const s=settings();
@@ -46,23 +90,40 @@ async function callAI(messages,opts){
  const controller=typeof AbortController!=="undefined"?new AbortController():null;
  const timer=controller?setTimeout(()=>controller.abort(),opts.timeout||90000):null;
  try{
+  const payload={
+    model:s.model||PROVIDERS[providerOf(s)].model||"gpt-4o-mini",
+    messages:[{role:"system",content:systemPrompt()+"\n\n"+CORE_GUARDRAILS}].concat(messages),
+    temperature:opts.temperature==null?0.4:opts.temperature
+   };
+  if(opts.maxTokens)payload.max_tokens=opts.maxTokens;
   const r=await fetch(s.url,{
    method:"POST",
    headers:{"Content-Type":"application/json","Authorization":"Bearer "+s.key},
-   body:JSON.stringify({
-    model:s.model||"gpt-4o-mini",
-    messages:[{role:"system",content:systemPrompt()+"\n\n"+CORE_GUARDRAILS}].concat(messages),
-    temperature:opts.temperature==null?0.4:opts.temperature
-   }),
+   body:JSON.stringify(payload),
    signal:controller?controller.signal:undefined
   });
-  if(!r.ok)throw new Error("رفضت خدمة الذكاء الاصطناعي الطلب ("+r.status+"). تحقق من الرابط والموديل والمفتاح وحد الإنفاق.");
+  if(!r.ok){
+   let detail="";
+   try{const j=await r.json();detail=(j&&j.error&&(j.error.message||j.error.code))||"";}catch(_){}
+   const hints={400:"الطلب أو اسم الموديل غير مقبول عند الخدمة؛ تحقق من الموديل.",
+    401:"المفتاح مرفوض؛ تحقق أنك نسخته كاملًا دون مسافات، وأنه مفتاح الخدمة المختارة نفسها.",
+    403:"المفتاح لا يملك صلاحية لهذا الموديل أو الخدمة؛ تحقق من حسابك وصلاحيات المفتاح.",
+    404:"الرابط أو الموديل غير موجود؛ اختر الخدمة من القائمة ليُملأ الرابط والموديل تلقائيًا.",
+    429:"بلغت حد الاستعمال أو الرصيد عند الخدمة؛ انتظر قليلًا أو تحقق من خطتك وحد الإنفاق."};
+   const hint=hints[r.status]||(r.status>=500?"عطل مؤقت عند خدمة الذكاء الاصطناعي؛ جرّب بعد قليل.":
+    "تحقق من الرابط والموديل والمفتاح وحد الإنفاق.");
+   throw new Error("رفضت خدمة الذكاء الاصطناعي الطلب ("+r.status+"). "+hint+
+    (detail?" تفصيل الخدمة: "+String(detail).slice(0,220):""));
+  }
   const j=await r.json();
-  const text=j&&j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.content;
-  if(!text)throw new Error("وصل رد فارغ أو بصيغة غير متوقعة من خدمة الذكاء الاصطناعي.");
+  const choice=j&&j.choices&&j.choices[0];
+  let text=choice&&choice.message&&choice.message.content;
+  if(Array.isArray(text))text=text.map(p=>typeof p==="string"?p:(p&&p.text)||"").join("");
+  if(!text)throw new Error("وصل رد فارغ أو بصيغة غير متوقعة من خدمة الذكاء الاصطناعي؛ جرّب موديلًا آخر أو أعد المحاولة.");
   return String(text);
  }catch(e){
-  if(e&&e.name==="AbortError")throw new Error("انتهت مهلة الاتصال بخدمة الذكاء الاصطناعي؛ لم يُحفظ أي ناتج.");
+  if(e&&e.name==="AbortError")throw new Error("انتهت مهلة الاتصال بخدمة الذكاء الاصطناعي؛ لم يُحفظ أي ناتج. جرّب مجددًا باتصال أثبت.");
+  if(e instanceof TypeError)throw new Error("تعذّر الوصول إلى خدمة الذكاء الاصطناعي من هذا المتصفح (انقطاع إنترنت أو حظر اتصال مباشر من الخدمة). تحقق من الإنترنت، وجرّب خدمة أخرى من القائمة إن استمر.");
   throw e;
  }finally{if(timer)clearTimeout(timer);}
 }
@@ -70,54 +131,85 @@ async function callAI(messages,opts){
 function card(html){return `<div class="card">${html}</div>`;}
 function settingsScreen(){
  const s=settings();
+ const cur=providerOf(s);
+ const p0=PROVIDERS[cur];
  const html=card(`
  <h2>إعدادات الربط</h2>
- <p class="mut">الربط اختياري تمامًا، والتطبيق يعمل كاملًا بدونه. لا يُرسل أي شيء إلى خدمة الذكاء الاصطناعي إلا عندما تضغط زر إرسال أو تجهيز عظة بعد تفعيل الخيار أدناه.</p>
+ <p class="mut">الربط اختياري تمامًا، والتطبيق يعمل كاملًا بدونه. لا يُرسل أي شيء إلى خدمة الذكاء الاصطناعي إلا عندما تضغط زر إرسال أو كتابة عظة بعد تفعيل الخيار أدناه. لا يوجد أي مفتاح داخل التطبيق؛ مفتاحك يبقى على هذا الجهاز.</p>
+ <p class="mut"><b>الحالة الآن:</b> ${esc(aiStatusText(s))}</p>
+ <label for="aiProvider">اختر خدمة الذكاء الاصطناعي</label>
+ <select id="aiProvider">${Object.keys(PROVIDERS).map(k=>
+  `<option value="${k}" ${k===cur?"selected":""}>${esc(PROVIDERS[k].label)}</option>`).join("")}</select>
+ <div id="aiProviderHelp"></div>
  <label style="display:block;color:var(--txt)"><input id="aiEnabled" type="checkbox" style="width:auto" ${s.enabled?"checked":""}>
  أفعّل استعمال الذكاء الاصطناعي عند طلبي الصريح</label>
- <label for="aiUrl2">رابط الخدمة المتوافق مع OpenAI</label>
- <input id="aiUrl2" inputmode="url" autocomplete="off" placeholder="https://api.openai.com/v1/chat/completions" value="${esc(s.url||"")}">
- <label for="aiModel2">الموديل</label>
- <input id="aiModel2" autocomplete="off" placeholder="gpt-4o-mini" value="${esc(s.model||"")}">
+ <label for="aiUrl2">رابط الخدمة (يُملأ تلقائيًا عند اختيار الخدمة)</label>
+ <input id="aiUrl2" inputmode="url" autocomplete="off" placeholder="https://api.openai.com/v1/chat/completions" value="${esc(s.url||p0.url||"")}">
+ <label for="aiModel2">الموديل (يُملأ تلقائيًا، ويمكنك تغييره)</label>
+ <input id="aiModel2" autocomplete="off" placeholder="gpt-4o-mini" value="${esc(s.model||p0.model||"")}">
  <label for="aiKey2">المفتاح الخاص بك</label>
- <input id="aiKey2" type="password" autocomplete="off" placeholder="${s.key?"محفوظ على هذا الجهاز — اتركه فارغًا للإبقاء عليه":"الصق مفتاحك هنا"}">
+ <input id="aiKey2" type="password" autocomplete="off" placeholder="${s.key?"محفوظ على هذا الجهاز — اتركه فارغًا للإبقاء عليه":"الصق مفتاحك هنا فقط، ولا ترسله في أي محادثة"}">
  <div class="warn"><b>تحذير أمان:</b> يُحفظ المفتاح في متصفح هذا الجهاز بنص قابل للقراءة من صفحات هذا التطبيق، لا في خزنة مشفرة. لا ترسله في المحادثات، واستعمل مفتاحًا مقيدًا بحد إنفاق، واحذفه من جهاز مشترك. الحماية الأقوى تكون بخادم وسيط يخفي المفتاح.</div>
  <button class="primary" id="aiSave2">حفظ الإعدادات على هذا الجهاز</button>
  <button id="aiTest">اختبار الاتصال الآن</button>
  <button class="danger" id="aiClear2">حذف المفتاح والإعدادات</button>
- <p id="aiMsg2" class="mut" aria-live="polite">${s.key?"يوجد مفتاح محفوظ على هذا الجهاز.":"لا يوجد مفتاح محفوظ."}</p>`);
+ <p id="aiMsg2" class="mut" aria-live="polite">${s.key?"يوجد مفتاح محفوظ على هذا الجهاز.":"لا يوجد مفتاح محفوظ بعد."}</p>`);
  return window.openScreen("إعدادات الذكاء الاصطناعي",html,root=>{
   const msg=root.querySelector("#aiMsg2");
+  const help=root.querySelector("#aiProviderHelp");
+  const renderHelp=()=>{
+   const k=root.querySelector("#aiProvider").value,p=PROVIDERS[k];
+   help.innerHTML=`<div class="ai-draft-banner"><b>كيف تحصل على المفتاح؟</b>
+    <ol style="margin:8px 0;padding-inline-start:22px">${p.steps.map(x=>`<li>${esc(x)}</li>`).join("")}</ol>
+    ${p.keyUrl?`<a href="${esc(p.keyUrl)}" target="_blank" rel="noopener noreferrer">افتح صفحة إنشاء المفتاح في نافذة جديدة</a>`:""}
+    </div>`;
+  };
+  renderHelp();
+  root.querySelector("#aiProvider").onchange=e=>{
+   const p=PROVIDERS[e.target.value];
+   if(p.url)root.querySelector("#aiUrl2").value=p.url;
+   if(p.model)root.querySelector("#aiModel2").value=p.model;
+   renderHelp();
+   msg.textContent="مُلئ الرابط والموديل تلقائيًا. الصق مفتاحك، وفعّل الاستعمال، ثم احفظ واختبر الاتصال.";
+  };
   const read=keepKey=>({
+   provider:root.querySelector("#aiProvider").value,
    enabled:root.querySelector("#aiEnabled").checked,
    url:root.querySelector("#aiUrl2").value.trim(),
    model:root.querySelector("#aiModel2").value.trim(),
    key:root.querySelector("#aiKey2").value.trim()||(keepKey?settings().key||"":"")
   });
+  const validate=next=>{
+   if(next.url&&!validEndpoint(next.url))return "لم يُحفظ: رابط الخدمة يجب أن يبدأ بـ https://.";
+   if(next.enabled&&!next.url)return "اختر خدمة من القائمة ليُملأ رابطها، ثم احفظ.";
+   if(next.enabled&&!next.key)return "الصق مفتاحك أولًا؛ دون مفتاح لن يُرسل أي سؤال.";
+   if(next.enabled&&!next.model)return "اكتب اسم الموديل أو اختر خدمة ليُملأ تلقائيًا.";
+   return "";
+  };
   root.querySelector("#aiSave2").onclick=()=>{
-   const next=read(true);
-   if(next.url&&!validEndpoint(next.url)){msg.textContent="لم يُحفظ: رابط الخدمة يجب أن يبدأ بـ https://.";return;}
+   const next=read(true),err=validate(next);
+   if(err){msg.textContent=err;return;}
    saveSettings(next);
    root.querySelector("#aiKey2").value="";
-   msg.textContent=next.enabled?"حُفظت الإعدادات وفُعّل الاستعمال عند طلبك الصريح.":"حُفظت الإعدادات، والذكاء الاصطناعي غير مفعّل.";
+   msg.textContent=next.enabled?"حُفظت الإعدادات وفُعّل الاستعمال عند طلبك الصريح. اضغط «اختبار الاتصال الآن» للتأكد.":
+    "حُفظت الإعدادات، والذكاء الاصطناعي غير مفعّل؛ لن يُرسل شيء حتى تفعّله.";
   };
   root.querySelector("#aiClear2").onclick=()=>{
    localStorage.removeItem(SETTINGS_KEY);
    root.querySelector("#aiEnabled").checked=false;
-   root.querySelector("#aiUrl2").value="";
-   root.querySelector("#aiModel2").value="";
    root.querySelector("#aiKey2").value="";
    msg.textContent="حُذف المفتاح والإعدادات من هذا الجهاز.";
   };
   root.querySelector("#aiTest").onclick=async()=>{
    const next=read(true);
-   if(!next.enabled){msg.textContent="فعّل خيار الاستعمال واحفظ أولًا؛ لم يُرسل شيء.";return;}
-   if(!next.key||!next.url){msg.textContent="أضف الرابط والمفتاح واحفظ أولًا؛ لم يُرسل شيء.";return;}
+   if(!next.enabled){msg.textContent="فعّل خيار الاستعمال أولًا؛ لم يُرسل شيء.";return;}
+   const err=validate(next);
+   if(err){msg.textContent=err+" لم يُرسل شيء.";return;}
    saveSettings(next);
    msg.textContent="جارٍ اختبار الاتصال برسالة قصيرة…";
    try{
-    await callAI([{role:"user",content:"أجب بكلمة واحدة: جاهز"}],{temperature:0,timeout:30000});
-    msg.textContent="نجح الاتصال بخدمة الذكاء الاصطناعي.";
+    await callAI([{role:"user",content:"أجب بكلمة واحدة: جاهز"}],{temperature:0,timeout:30000,maxTokens:20});
+    msg.textContent="نجح الاتصال بخدمة الذكاء الاصطناعي. يمكنك الآن إرسال الأسئلة وكتابة عظة كاملة.";
    }catch(e){msg.textContent=e.message;}
   };
  },{key:"ai-settings",returnOnRender:true});
@@ -195,7 +287,8 @@ function askScreen(){
  const html=card(`
  <h2>أسئلة حول الكتاب المقدس ومضمونه</h2>
  <p class="mut">اسأل أي سؤال ضمن الكتاب المقدس. يجيب الذكاء الاصطناعي حصرًا بما يتفق مع حصرية السلطة المرجعية للكتاب المقدس والاتجاه الإنجيلي المعمداني، ويوسم ما بخلاف ذلك رأيًا أو اجتهادًا.</p>
- <p class="mut">${s.enabled&&s.key?"سيُرسل سؤالك فقط عندما تضغط «أرسل الآن».":"الذكاء الاصطناعي غير مفعّل أو لا مفتاح محفوظ؛ لن يُرسل شيء حتى تكمل الإعدادات وتفعّلها."}</p>
+ <p class="mut">${aiReady(s)?"سيُرسل سؤالك فقط عندما تضغط «أرسل الآن».":"الذكاء الاصطناعي غير جاهز بعد ("+esc(aiStatusText(s))+") لن يُرسل شيء حتى تكمل الإعدادات."}</p>
+ ${aiReady(s)?"":'<button class="primary" id="aiAskGoSettings">افتح إعدادات الربط والمفتاح</button>' }
  <h3>أمثلة جاهزة</h3>
  <div class="screen-menu">${examples.map((q,i)=>`<button class="filebtn" data-qa-example="${i}">${esc(q)}</button>`).join("")}</div>
  <label for="aiQuestion">سؤالك حول الكتاب المقدس</label>
@@ -214,12 +307,14 @@ function askScreen(){
    root.querySelector("#aiQuestion").focus();
   });
   root.querySelector("#aiQaHistory").onclick=qaHistoryScreen;
+  const goSet=root.querySelector("#aiAskGoSettings");
+  if(goSet)goSet.onclick=settingsScreen;
   root.querySelector("#aiAskSend").onclick=async()=>{
    const q=root.querySelector("#aiQuestion").value.trim();
    if(!q){msg.textContent="اكتب سؤالك أولًا؛ لم يُرسل شيء.";return;}
    const cur=settings();
    if(!cur.enabled||!cur.key||!cur.url){
-    msg.textContent="لم يُرسل شيء: فعّل الذكاء الاصطناعي وأضف الرابط والمفتاح من الإعدادات أولًا.";return;
+    msg.textContent="لم يُرسل شيء: "+aiStatusText(cur)+" افتح إعدادات الربط من الزر أعلاه وأكملها.";return;
    }
    msg.textContent="جارٍ الإرسال والتدقيق…";
    out.innerHTML="";
@@ -264,11 +359,12 @@ function privacyScreen(){
 }
 window.openAIScreen=function(){
  const s=settings();
- const html=`<p class="mut">ذكاء اصطناعي مسيحي مدقق، مرجعيته الكتاب المقدس أولًا ثم العقائد المعمدانية الإنجيلية. الحالة: ${s.enabled&&s.key?"مفعّل بمفتاح محفوظ على هذا الجهاز":"غير مفعّل أو بلا مفتاح"}.</p>
+ const html=`<p class="mut">ذكاء اصطناعي مسيحي مدقق، مرجعيته الكتاب المقدس أولًا ثم العقائد المعمدانية الإنجيلية. الحالة: ${esc(aiStatusText(s))}</p>
  <div class="screen-menu">
  <button class="filebtn" id="aiGoSettings">⚙️ إعدادات الربط والمفتاح</button>
  <button class="filebtn" id="aiGoPrompt">📜 الموجّه المدقق — اطلاع وتحرير</button>
  <button class="filebtn" id="aiGoAsk">❓ أسئلة حول الكتاب المقدس ومضمونه</button>
+ <button class="filebtn" id="aiGoFullSermons">✍️ عظاتي الكاملة المحفوظة (3000–3500 كلمة)</button>
  <button class="filebtn" id="aiGoPrivacy">🔒 الخصوصية والحدود</button>
  </div>
  <div class="ai-draft-banner"><b>تنبيه:</b> كل ناتج مسودة تحتاج مراجعة خادم أو راعٍ، ولا يغني عن الدراسة الشخصية والصلاة.</div>`;
@@ -276,9 +372,260 @@ window.openAIScreen=function(){
   root.querySelector("#aiGoSettings").onclick=settingsScreen;
   root.querySelector("#aiGoPrompt").onclick=promptScreen;
   root.querySelector("#aiGoAsk").onclick=askScreen;
+  root.querySelector("#aiGoFullSermons").onclick=fullSermonsScreen;
   root.querySelector("#aiGoPrivacy").onclick=privacyScreen;
  },{key:"ai-home",returnOnRender:true});
 };
+
+/* ---------- كتابة عظة كاملة وفق النص: 3000–3500 كلمة ---------- */
+const FULL_KEY="sermon-full-sermons-v1";
+function countWords(text){
+ const m=String(text||"").trim().match(/[\p{L}\p{N}]+(?:['’\-][\p{L}\p{N}]+)*/gu);
+ return m?m.length:0;
+}
+function fullSermons(){
+ try{const x=JSON.parse(localStorage.getItem(FULL_KEY)||"[]");return Array.isArray(x)?x:[];}
+ catch(e){return[];}
+}
+function saveFullSermons(list){localStorage.setItem(FULL_KEY,JSON.stringify(list.slice(0,30)));}
+function sermonTitleOf(f){
+ return (f.edited&&f.edited.title)||(f.titles&&f.titles[f.chosenTitle])||"عظة";
+}
+function localOutlineText(f){
+ const lines=[];
+ lines.push("هيكل موسّع محلي — ليس عظة مكتملة");
+ lines.push("");
+ lines.push("العنوان المقترح: "+sermonTitleOf(f));
+ lines.push("النص: "+f.bookName+" "+f.chapter+": "+f.from+"-"+f.to);
+ if(f.occasion)lines.push("المناسبة: "+f.occasion);
+ if(f.focus)lines.push("التركيز: "+f.focus);
+ lines.push("");
+ lines.push("المقدمة المقترحة:");
+ lines.push((f.intros&&f.intros[f.chosenIntro])||"");
+ lines.push("");
+ lines.push("الفكرة المحورية:");
+ lines.push(f.central||"");
+ (f.axes||[]).forEach((a,i)=>{
+  lines.push("");
+  lines.push("المحور "+(i+1)+": "+a.title+" ("+a.ref+")");
+  lines.push(a.body||"");
+  lines.push("التطبيق: "+(a.app||""));
+ });
+ lines.push("");
+ lines.push("الخاتمة والدعوة:");
+ lines.push(f.conclusion||"");
+ lines.push("");
+ lines.push("تنبيه: هذا هيكل موسّع من بيانات ملف العظة على جهازك، وليس عظة مكتملة من 3000–3500 كلمة. لكتابة العظة الكاملة فعّل الذكاء الاصطناعي بمفتاحك من الإعدادات.");
+ return lines.join("\n");
+}
+async function generateFullSermon(f,opts,onProgress){
+ opts=opts||{};
+ const cur=settings();
+ if(!aiReady(cur))throw new Error("لم يُرسل شيء: "+aiStatusText(cur));
+ await loadBooks();
+ const vs=await versesOf(f.book,f.chapter,f.from,f.to);
+ const passage=vs.map((v,i)=>(f.from+i)+" "+v).join("\n");
+ const ref=f.bookName+" "+f.chapter+": "+f.from+"-"+f.to;
+ const occasion=opts.occasion||f.occasion||"عظة أحد عادية";
+ const audience=opts.audience||"جماعة الكنيسة العامة";
+ const focus=opts.focus||f.focus||"";
+ const base=`اكتب عظة عربية كاملة جاهزة للإلقاء وفق النص ${ref} (ترجمة فاندايك)، لا عناوين وأفكارًا فقط.
+المناسبة: ${occasion}. الجمهور: ${audience}.${focus?" التركيز المطلوب: "+focus+".":""}
+العنوان المقترح من ملف العظة: ${sermonTitleOf(f)}
+الفكرة المحورية: ${f.central||""}
+محاور الملف: ${(f.axes||[]).map((a,i)=>(i+1)+") "+a.title+" ("+a.ref+")").join("؛ ")}
+نص الآيات المعطاة من التطبيق حرفيًا:
+${passage}
+قواعد ملزمة: ابقَ داخل هذا النص وسياقه؛ اشرح ما يقوله النص قبل التطبيق؛ فرّق بين النص والتفسير والتطبيق؛ لا تختلق آية أو شاهدًا أو اقتباسًا أو قصة منسوبة لشخص حقيقي؛ أي شاهد إضافي يجب أن تكون متأكدًا من سفره وإصحاحه وآيته وإلا احذفه؛ الأمثلة من الحياة السورية اليومية تكون افتراضية عامة لا وقائع منسوبة؛ المرجعية الكتاب المقدس أولًا ثم العقائد المعمدانية الإنجيلية؛ الناتج مسودة تحتاج مراجعة خادم أو راعٍ.
+اكتب بصوت واعظ يخاطب الجماعة مباشرة، فقرات مترابطة بجمل انتقالية، دون قوائم نقاط إلا العناوين الفرعية المطلوبة.`;
+ const sections=[
+  {key:"intro",title:"المقدمة وقراءة النص",target:380,
+   ask:"اكتب عنوان العظة في سطر، ثم عنوانًا فرعيًا «المقدمة»، فمقدمة من مشهد سوري يومي وسؤال يمس الجمهور، ثم قدّم النص واقرأ فكرته العامة دون إعادة نسخ الآيات كلها، واختم المقدمة بالفكرة المحورية."},
+  {key:"context",title:"سياق النص وشرحه آية آية",target:900,
+   ask:"اكتب عنوانًا فرعيًا «النص في سياقه وشرحه»، واشرح سياق المقطع القريب والبعيد باختصار موثوق، ثم اشرح الآيات آية آية أو مقطعًا مقطعًا بترتيبها، مبيّنًا معنى الكلمات والتراكيب المؤثرة في المعنى، وما يقوله النص صراحة وما هو تفسير."},
+  {key:"points",title:"نقاط العظة من النص",target:1250,
+   ask:"اكتب عنوانًا فرعيًا «نقاط العظة»، ثم ثلاث نقاط رئيسية مستخرجة من النص نفسه بعناوين فرعية واضحة. كل نقطة: شرح وافٍ من الآيات، وربط بالمسيح والإنجيل إن كان النص يقود إليه بسياقه، ومثال سوري افتراضي، وتطبيق محدد. لا تكرر شرح القسم السابق حرفيًا بل ابنِ عليه."},
+  {key:"apply",title:"التطبيق العملي",target:480,
+   ask:"اكتب عنوانًا فرعيًا «التطبيق العملي»، وحوّل حقائق النص إلى خطوات عملية لهذا الأسبوع في البيت والعمل والكنيسة والعلاقات، مع أسئلة فحص قلب، ومراعاة المؤمن والمتردد وغير المؤمن دون إحراج أحد."},
+  {key:"end",title:"الخاتمة والدعوة والصلاة",target:300,
+   ask:"اكتب عنوانًا فرعيًا «الخاتمة والدعوة»، ولخّص رسالة النص دون أفكار جديدة، ثم دعوة واضحة للاستجابة بحسب النص، واختم بصلاة قصيرة. لا تضف وعودًا لا يقولها النص."}
+ ];
+ const parts=[];let doneWords=0;
+ for(let i=0;i<sections.length;i++){
+  const sec=sections[i];
+  if(onProgress)onProgress({stage:sec.title,index:i+1,total:sections.length,words:doneWords});
+  const prompt=base+"\n\nالقسم المطلوب الآن فقط: "+sec.title+". "+sec.ask+
+   "\nطول هذا القسم نحو "+sec.target+" كلمة (بين "+Math.round(sec.target*0.9)+" و"+Math.round(sec.target*1.1)+"). لا تكتب الأقسام الأخرى ولا مقدمات عن المهمة."+
+   (parts.length?"\nعناوين ما كُتب قبلًا حتى لا تكرره: "+parts.map(p=>p.title).join("؛ "):"");
+  const text=await callAI([{role:"user",content:prompt}],
+   {temperature:0.5,timeout:180000,maxTokens:4000});
+  parts.push({title:sec.title,text:String(text).trim()});
+  doneWords=countWords(parts.map(p=>p.text).join("\n\n"));
+ }
+ let full=parts.map(p=>p.text).join("\n\n");
+ let words=countWords(full);
+ let attempts=0;
+ while(words<3000&&attempts<3){
+  attempts++;
+  const need=Math.min(700,3250-words);
+  if(onProgress)onProgress({stage:"إكمال العظة حتى تدخل 3000–3500 كلمة",index:sections.length+attempts,total:sections.length+attempts,words});
+  const prompt=base+"\n\nالعظة المكتوبة حتى الآن "+words+" كلمة، والمطلوب النهائي 3000–3500 كلمة. اكتب قسمًا إضافيًا واحدًا بعنوان فرعي «تأمل وتطبيق موسّع من النص» طوله نحو "+need+
+   " كلمة، يعمّق شرح آية أو فكرة من النص نفسه ويضيف تطبيقًا سوريًا عمليًا، دون تكرار حرفي ودون شواهد مختلقة ودون خاتمة جديدة. هذا القسم سيُدرج قبل الخاتمة.\n\nنص العظة حتى الآن:\n"+full.slice(0,12000);
+  const extra=String(await callAI([{role:"user",content:prompt}],
+   {temperature:0.5,timeout:180000,maxTokens:3000})).trim();
+  const marker=full.lastIndexOf("الخاتمة والدعوة");
+  if(marker>0){
+   const head=full.slice(0,marker).replace(/#+\s*$/,"").trimEnd();
+   full=head+"\n\n"+extra+"\n\n"+full.slice(marker);
+  }else full=full+"\n\n"+extra;
+  words=countWords(full);
+ }
+ if(words>3500){
+  if(onProgress)onProgress({stage:"اختصار العظة حتى تدخل 3000–3500 كلمة",index:sections.length+attempts+1,total:sections.length+attempts+1,words});
+  try{
+   const prompt=base+"\n\nاختصر العظة التالية من "+words+" كلمة إلى نحو 3250 كلمة (بين 3000 و3500)، محافظًا على العنوان والمقدمة وشرح النص آية آية والنقاط الثلاث والتطبيق والخاتمة والدعوة، ودون إضافة شواهد جديدة:\n\n"+full;
+   const shorter=String(await callAI([{role:"user",content:prompt}],
+    {temperature:0.35,timeout:240000,maxTokens:8000})).trim();
+   const w2=countWords(shorter);
+   if(w2>=2500&&w2<words){full=shorter;words=w2;}
+  }catch(e){/* نبقي النص الأطول ونعرض عدده الحقيقي بصدق */}
+ }
+ return {text:full,words,inRange:words>=3000&&words<=3500,ref,occasion,audience,focus};
+}
+function printSermon(title,text){
+ const w=window.open("","_blank");
+ if(!w){toast("المتصفح منع نافذة الطباعة؛ انسخ العظة أو نزّلها نصيًا.");return;}
+ w.document.write(`<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>${esc(title)}</title>
+ <style>body{font-family:Georgia,'Times New Roman',serif;font-size:19px;line-height:1.9;margin:36px;color:#111}h1{text-align:center}pre{white-space:pre-wrap;font:inherit}</style></head>
+ <body><h1>${esc(title)}</h1><pre>${esc(text)}</pre>
+ <p style="text-align:center;color:#555">مساعد بناء العظات — Gado · S.R.S · مسودة تحتاج مراجعة الشواهد</p>
+ <script>window.onload=function(){window.print();}<\/script></body></html>`);
+ w.document.close();
+}
+function downloadSermon(title,text){
+ const a=document.createElement("a");
+ a.href=URL.createObjectURL(new Blob([title+"\n\n"+text],{type:"text/plain;charset=utf-8"}));
+ a.download=(title||"عظة-كاملة").replace(/[\\/:*?"<>|]/g,"-")+".txt";
+ document.body.appendChild(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+}
+function fullSermonDetailScreen(item){
+ const html=card(`<h2>${esc(item.title)}</h2>
+ <p class="mut">${esc(item.ref||"")} · ${item.words||countWords(item.text)} كلمة · حُفظت محليًا في ${esc(new Date(item.at).toLocaleString("ar"))}. مسودة تحتاج مراجعة الشواهد وخادم أو راعٍ.</p>
+ <label for="fullEdit">نص العظة — يمكنك تحريره ثم حفظ التعديل</label>
+ <textarea id="fullEdit" rows="22">${esc(item.text)}</textarea>
+ <p id="fullCount" class="mut" aria-live="polite"></p>
+ <button class="primary" id="fullSaveEdit">حفظ التعديل</button>
+ <button id="fullCopy">نسخ العظة</button>
+ <button id="fullPrint">طباعة</button>
+ <button id="fullDownload">تنزيل نصي</button>
+ <button class="danger" id="fullDelete">حذف هذه العظة</button>
+ <p id="fullMsg" class="mut" aria-live="polite"></p>`);
+ return window.openScreen("عظة كاملة محفوظة",html,root=>{
+  const ta=root.querySelector("#fullEdit"),count=root.querySelector("#fullCount"),msg=root.querySelector("#fullMsg");
+  const upd=()=>{const w=countWords(ta.value);
+   count.textContent="عدد الكلمات الآن: "+w+(w>=3000&&w<=3500?" — داخل النطاق المطلوب 3000–3500.":" — خارج النطاق المطلوب 3000–3500.");};
+  ta.oninput=upd;upd();
+  root.querySelector("#fullSaveEdit").onclick=()=>{
+   const list=fullSermons(),x=list.find(y=>y.id===item.id);
+   if(x){x.text=ta.value;x.words=countWords(ta.value);saveFullSermons(list);}
+   msg.textContent="حُفظ تعديلك محليًا على هذا الجهاز.";
+  };
+  root.querySelector("#fullCopy").onclick=async()=>{await navigator.clipboard.writeText(ta.value);toast("نُسخت العظة");};
+  root.querySelector("#fullPrint").onclick=()=>printSermon(item.title,ta.value);
+  root.querySelector("#fullDownload").onclick=()=>downloadSermon(item.title,ta.value);
+  root.querySelector("#fullDelete").onclick=()=>{
+   if(!confirm("حذف هذه العظة الكاملة من هذا الجهاز؟"))return;
+   saveFullSermons(fullSermons().filter(y=>y.id!==item.id));
+   toast("حُذفت العظة");window.screenBack();
+  };
+ },{key:"full-sermon:"+item.id,returnOnRender:true});
+}
+function fullSermonsScreen(){
+ const list=fullSermons();
+ const html=list.length?`<div class="screen-menu">${list.map((x,i)=>
+  `<button class="filebtn" data-full-open="${i}">${esc(x.title)} — ${esc(x.ref||"")} (${x.words||countWords(x.text)} كلمة)</button>`).join("")}</div>`
+  :"<p>لا عظات كاملة محفوظة بعد. افتح ملف عظة واضغط «اكتب عظة كاملة».</p>";
+ return window.openScreen("عظاتي الكاملة المحفوظة",card(`<h2>عظات كاملة على هذا الجهاز</h2>${html}`),root=>{
+  root.querySelectorAll("[data-full-open]").forEach(b=>b.onclick=()=>fullSermonDetailScreen(list[+b.dataset.fullOpen]));
+ },{key:"full-sermons",returnOnRender:true});
+}
+window.openFullSermons=fullSermonsScreen;
+window.openFullSermon=function(f){
+ const s=settings(),ready=aiReady(s);
+ const html=card(`
+ <h2>اكتب عظة كاملة وفق النص</h2>
+ <p><b>${esc(sermonTitleOf(f))}</b><br><span class="mut">${esc(f.bookName)} ${f.chapter}: ${f.from}-${f.to} — فاندايك</span></p>
+ <p class="mut">الناتج عظة مكتوبة كاملة بين <b>3000 و3500 كلمة</b>: مقدمة، وشرح النص بسياقه آية آية، وثلاث نقاط من النص، وأمثلة وتطبيق سوري عملي، وخاتمة ودعوة وصلاة. تُكتب على أقسام متتابعة مع عدّ كلمات فعلي وإكمال تلقائي حتى تدخل النطاق، أو يظهر عددها الحقيقي إن تعذّر.</p>
+ <p class="mut"><b>حالة الذكاء الاصطناعي:</b> ${esc(aiStatusText(s))}</p>
+ ${ready?"":`<div class="warn">بدون مفتاح مفعّل لن تُكتب عظة كاملة ولن يُرسل شيء. افتح الإعدادات وأضف مفتاحك (Gemini فيه خطة مجانية)، أو استعمل الهيكل الموسّع المحلي في الأسفل وهو ليس عظة مكتملة.</div>
+ <button class="primary" id="fullGoSettings">افتح إعدادات الربط والمفتاح</button>`}
+ <label for="fullOccasion">المناسبة</label>
+ <input id="fullOccasion" value="${esc(f.occasion&&f.occasion!=="بدون مناسبة محددة"?f.occasion:"عظة أحد عادية")}">
+ <label for="fullAudience">الجمهور</label>
+ <input id="fullAudience" value="جماعة الكنيسة العامة" placeholder="مثال: شباب، عائلات، اجتماع صلاة">
+ <label for="fullFocus">التركيز (اختياري)</label>
+ <input id="fullFocus" value="${esc(f.focus||"")}" placeholder="مثال: الرجاء في وقت الخوف">
+ <button class="primary" id="fullGenerate" ${ready?"":"disabled"}>اكتب العظة الكاملة الآن</button>
+ <button id="fullOutline">هيكل موسّع محلي دون ذكاء اصطناعي</button>
+ <button id="fullSaved">عظاتي الكاملة المحفوظة</button>
+ <p id="fullMsg" class="mut" aria-live="polite"></p>
+ <div id="fullOut"></div>`);
+ return window.openScreen("عظة كاملة 3000–3500 كلمة",html,root=>{
+  const msg=root.querySelector("#fullMsg"),out=root.querySelector("#fullOut");
+  const goSet=root.querySelector("#fullGoSettings");
+  if(goSet)goSet.onclick=settingsScreen;
+  root.querySelector("#fullSaved").onclick=fullSermonsScreen;
+  const showEditor=(title,text,note)=>{
+   out.innerHTML=`<div class="ai-draft-banner"><b>مسودة تحتاج مراجعة الشواهد وخادم أو راعٍ، ولا تغني عن الدراسة الشخصية.</b>${note?" "+esc(note):""}</div>
+   <label for="fullText">نص العظة — حرّره قبل الحفظ إن شئت</label>
+   <textarea id="fullText" rows="24">${esc(text)}</textarea>
+   <p id="fullWords" class="mut" aria-live="polite"></p>
+   <button class="primary" id="fullSave">حفظ محليًا على هذا الجهاز</button>
+   <button id="fullCopy2">نسخ</button>
+   <button id="fullPrint2">طباعة</button>
+   <button id="fullDownload2">تنزيل نصي</button>`;
+   const ta=out.querySelector("#fullText"),wc=out.querySelector("#fullWords");
+   const upd=()=>{const w=countWords(ta.value);
+    wc.textContent="عدد الكلمات: "+w+(w>=3000&&w<=3500?" — داخل النطاق المطلوب 3000–3500.":" — خارج النطاق المطلوب 3000–3500.");};
+   ta.oninput=upd;upd();
+   out.querySelector("#fullSave").onclick=()=>{
+    const list=fullSermons();
+    list.unshift({id:"full"+Date.now(),fileId:f.id,title:title,
+     ref:f.bookName+" "+f.chapter+": "+f.from+"-"+f.to,
+     text:ta.value,words:countWords(ta.value),at:Date.now()});
+    saveFullSermons(list);
+    msg.textContent="حُفظت العظة محليًا. تجدها في «عظاتي الكاملة المحفوظة».";
+   };
+   out.querySelector("#fullCopy2").onclick=async()=>{await navigator.clipboard.writeText(ta.value);toast("نُسخت العظة");};
+   out.querySelector("#fullPrint2").onclick=()=>printSermon(title,ta.value);
+   out.querySelector("#fullDownload2").onclick=()=>downloadSermon(title,ta.value);
+  };
+  root.querySelector("#fullOutline").onclick=()=>{
+   msg.textContent="هذا هيكل موسّع محلي من ملف العظة، وليس عظة مكتملة.";
+   showEditor(sermonTitleOf(f),localOutlineText(f),"هيكل محلي موسّع، ليس عظة مكتملة.");
+  };
+  const gen=root.querySelector("#fullGenerate");
+  if(gen)gen.onclick=async()=>{
+   gen.disabled=true;out.innerHTML="";
+   msg.textContent="جارٍ كتابة العظة على أقسام… لا تغلق التطبيق.";
+   try{
+    const r=await generateFullSermon(f,{
+     occasion:root.querySelector("#fullOccasion").value.trim(),
+     audience:root.querySelector("#fullAudience").value.trim(),
+     focus:root.querySelector("#fullFocus").value.trim()
+    },p=>{msg.textContent="جارٍ كتابة: "+p.stage+" (القسم "+p.index+") — كلمات مكتوبة حتى الآن: "+p.words;});
+    msg.textContent=r.inRange?
+     "اكتملت العظة: "+r.words+" كلمة، داخل النطاق المطلوب. راجع الشواهد قبل الوعظ.":
+     "اكتملت الكتابة لكن العدد الحقيقي "+r.words+" كلمة، خارج النطاق المطلوب رغم محاولات الإكمال/الاختصار. يمكنك تحريرها أو إعادة الكتابة.";
+    showEditor(sermonTitleOf(f),r.text,"عدد الكلمات الفعلي: "+r.words+".");
+   }catch(e){
+    msg.textContent=e.message;
+   }finally{gen.disabled=false;}
+  };
+ },{key:"full-sermon-write:"+f.id,returnOnRender:true});
+};
+
 
 async function validateRefs(refs){
  if(!Array.isArray(refs))return [];
@@ -325,13 +672,27 @@ ${vs.map((v,i)=>(s.from+i)+" "+v).join("\n")}
  return file;
 }
 const _generateLocal=generateLocal;
+function fileSignature(x){
+ if(!x)return "";
+ return JSON.stringify([x.book,x.chapter,x.from,x.to,x.occasion||"",x.focus||"",
+  (x.edited&&x.edited.title)||(x.titles&&x.titles[x.chosenTitle])||"",x.central||""]);
+}
 generateFile=async function(s){
  const cur=settings();
  if(cur.enabled&&cur.key&&cur.url){
-  try{return await generateAIChecked(s);}
+  try{const made=await generateAIChecked(s);
+   const sig=fileSignature(made);
+   const existing=(typeof files!=="undefined")?files.find(x=>fileSignature(x)===sig):null;
+   if(existing){toast("يوجد ملف مطابق محفوظ؛ فتحته بدل إنشاء مكرر.");return existing;}
+   return made;}
   catch(e){console.warn(e);toast(e.message||"تعذّر الذكاء الاصطناعي؛ أُنشئ ملف محلي.");}
  }
- return _generateLocal(s);
+ const made=await _generateLocal(s);
+ const sig=fileSignature(made);
+ const existing=(typeof files!=="undefined")?files.find(x=>fileSignature(x)===sig):null;
+ if(existing){toast("يوجد ملف مطابق محفوظ؛ فتحته بدل إنشاء مكرر.");return existing;}
+ return made;
 };
-window.SERMON_AI={settings,systemPrompt,DEFAULT_PROMPT,CORE_GUARDRAILS,callAI,validateRefs,qaHistory};
+window.SERMON_AI={settings,systemPrompt,DEFAULT_PROMPT,CORE_GUARDRAILS,callAI,validateRefs,qaHistory,
+ PROVIDERS,providerOf,aiReady,aiStatusText,countWords,generateFullSermon,fullSermons,localOutlineText};
 })();

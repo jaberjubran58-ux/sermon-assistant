@@ -1,5 +1,5 @@
 /* © 2026 مساعد بناء العظات — Gado · S.R.S · فكرة Samuel Samaan. المحتوى الأصلي محمي ولا يجوز نسخه أو إعادة نشره دون إذن؛ المصادر الحرة بتراخيصها (LICENSE.txt). */
-const CACHE="sermon-assistant-v23";
+const CACHE="sermon-assistant-v24";
 const OFFLINE_DATA="sermon-offline-data", OFFLINE_IMG="sermon-offline-images";
 const CORE=["./","index.html","guard.js","LICENSE.txt","app.js","v8.js","bigdata.js","orig.js","chapter.js","compare.js","integrate.js","ui.js","ai.js","screens.js","data.js","study.js","lexicon.js","extra.js","commentaries.js","topics2.js","bank.js","manifest.webmanifest","icon-192.png","icon-512.png","logo.png","favicon.png","apple-touch-icon.png","bible/books.json"];
 self.addEventListener("install",e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(CORE)).then(()=>self.skipWaiting()));});
