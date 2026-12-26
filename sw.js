@@ -1,4 +1,4 @@
-const CACHE="sermon-assistant-v8";
+const CACHE="sermon-assistant-v11";
 const OFFLINE_DATA="sermon-offline-data", OFFLINE_IMG="sermon-offline-images";
 const CORE=["./","index.html","app.js","v8.js","data.js","study.js","lexicon.js","extra.js","commentaries.js","topics2.js","bank.js","manifest.webmanifest","icon-192.png","icon-512.png","bible/books.json"];
 self.addEventListener("install",e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(CORE)).then(()=>self.skipWaiting()));});

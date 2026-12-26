@@ -52,10 +52,15 @@ table.cmp{width:100%;border-collapse:collapse;font-size:17px}table.cmp td,table.
 details.wordcard{background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:10px 0}
 details.wordcard summary{cursor:pointer;line-height:1.9}
 #toTop{position:fixed;bottom:18px;left:18px;z-index:9;width:52px;height:52px;border-radius:50%;font-size:22px;padding:0}
+.gado-wm{position:fixed;bottom:14px;right:16px;z-index:8;pointer-events:none;font-size:15px;font-weight:800;letter-spacing:2px;color:var(--gold);opacity:.38}
+.about-app{max-width:760px;margin:0 auto;padding:0 14px 84px;text-align:center;color:var(--mut);font-size:16px}
+.about-app .gado{color:var(--gold);font-weight:800;letter-spacing:2px}
 </style>
 </head>
 <body>
 <main id="app"></main>
+<footer class="about-app"><div class="card"><span class="gado">Gado</span><br>«مساعد بناء العظات» — فكرة Samuel Samaan، وبصمته بارزة في كل عظة تُبنى به.<br><small>والعلامة المائية «Gado».</small></div></footer>
+<div class="gado-wm" aria-hidden="true">Gado</div>
 <div class="toast" id="toast"></div>
 <button id="toTop" aria-label="العودة إلى الأعلى" onclick="window.scrollTo({top:0,behavior:'smooth'})">↑</button>
 <script src="data.js"></script>

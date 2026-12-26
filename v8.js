@@ -52,7 +52,7 @@ structureText=function(f){const e=editedOf(f);
  return [e.title,`${f.bookName} ${f.chapter}: ${f.from}-${f.to} — فاندايك`,"",
  "المقدمة:",e.intro,"","الفكرة المحورية:",e.central,"",
  ...e.axes.flatMap((a,i)=>[`${i+1}. ${a.title} (${a.ref})`,a.body,"التطبيق: "+a.app,""]),
- "الخاتمة والدعوة:",e.conclusion,"","الصلاة:",e.prayer].join("\n");};
+ "الخاتمة والدعوة:",e.conclusion,"","الصلاة:",e.prayer,"","— Gado · مساعد بناء العظات · فكرة Samuel Samaan"].join("\n");};
 
 /* ---------- 2) اقتراحات مسجوعة متجددة ---------- */
 const RHYME_FAMILIES=[
@@ -209,7 +209,11 @@ h3{color:#1e7a34;font-size:18pt;margin:14pt 0 4pt}
 p{margin:6pt 0;text-align:justify}
 .app b{color:#8a5a00}
 .meta{text-align:center;color:#555;font-size:13pt}
+.wm{position:fixed;top:42%;left:0;right:0;text-align:center;font-size:96pt;font-weight:bold;letter-spacing:10pt;color:rgba(224,168,60,.10);transform:rotate(-24deg);pointer-events:none;z-index:0}
+.gado-foot{margin-top:28pt;padding-top:8pt;border-top:1pt solid #e0a83c;text-align:center;color:#8a5a00;font-size:13pt}
+.gado-foot b{letter-spacing:3pt}
 </style></head><body>
+<div class="wm" aria-hidden="true">Gado</div>
 <h1>${esc(e.title)}</h1>
 <p class="ref">${esc(f.bookName)} ${f.chapter}: ${f.from}-${f.to} — ترجمة فاندايك${f.occasion?" · "+esc(f.occasion):""}</p>
 <p class="meta">نحو ${w.total} كلمة — إلقاء تقديري ${minutesFor(w.total)} دقيقة</p>
@@ -225,6 +229,7 @@ ${ill.length?`<h2>أمثلة تقرّب النص</h2>${ill.map(([k,v])=>`<p><b>$
 ${refsHtml?`<h2>شواهد مرتبطة</h2>${refsHtml}`:""}
 ${words.length?`<h2>كلمات من اللغات الأصلية</h2>${words.slice(0,21).map(x=>`<p><b>${esc(x.form)}</b> (${esc(x.tr||"")} — ${esc(x.lang||"")}، سترونج ${esc(x.strong||"")}): ${esc(x.meaning||"")}${x.use?" — "+esc(x.use):""}</p>`).join("")}`:""}
 ${opts.includeNotes&&f.notes?`<h2>ملاحظاتي</h2><p>${esc(f.notes)}</p>`:""}
+<p class="gado-foot"><b>Gado</b> · مساعد بناء العظات · فكرة Samuel Samaan</p>
 </body></html>`;
 }
 function downloadBlob(blob,name){const a=document.createElement("a");
@@ -249,7 +254,10 @@ function pulpitCardHtml(f){
 h1{color:#c00000;text-align:center;font-size:24pt}h2{color:#c00000;font-size:18pt;margin:12pt 0 4pt}
 .axis{color:#1e7a34;font-size:19pt;font-weight:bold}.gold{color:#8a5a00;font-weight:bold}
 table{width:100%;border-collapse:collapse}td,th{border:1px solid #999;padding:6pt;text-align:right}
+.wm{position:fixed;top:42%;left:0;right:0;text-align:center;font-size:84pt;font-weight:bold;letter-spacing:10pt;color:rgba(224,168,60,.12);transform:rotate(-24deg);pointer-events:none;z-index:0}
+.gado-foot{margin-top:20pt;padding-top:6pt;border-top:1pt solid #e0a83c;text-align:center;color:#8a5a00;font-size:12pt}.gado-foot b{letter-spacing:3pt}
 </style></head><body>
+<div class="wm" aria-hidden="true">Gado</div>
 <h1>${esc(e.title)}</h1>
 <p style="text-align:center">${esc(f.bookName)} ${f.chapter}: ${f.from}-${f.to} — فاندايك</p>
 <h2>الرسالة المركزية</h2><p>${esc(e.central)}</p>
@@ -262,6 +270,7 @@ ${d.refrain?`<p class="gold">اللازمة: ${esc(d.refrain)}</p>`:""}
 <tr><td>مقدمة وقراءة النص</td><td>6</td></tr>
 ${e.axes.map((a,i)=>`<tr><td>المحور ${i+1}: ${esc(a.title)}</td><td>${per}</td></tr>`).join("")}
 <tr><td>خاتمة ودعوة وصلاة</td><td>6</td></tr></table>
+<p class="gado-foot"><b>Gado</b> · مساعد بناء العظات · فكرة Samuel Samaan</p>
 </body></html>`;}
 function printCard(f){const win=window.open("","_blank");
  if(!win){toast("اسمح بالنوافذ المنبثقة للطباعة");return;}
@@ -273,14 +282,14 @@ function sharePayload(f,includeNotes){
  const c=JSON.parse(JSON.stringify(f));
  if(!includeNotes){delete c.notes;}
  delete c.suggSeed;delete c.lastSugg;
- return {app:"sermon-assistant",version:8,files:[c]};}
+ return {app:"sermon-assistant",version:9,watermark:"Gado",idea:"Samuel Samaan",files:[c]};}
 async function shareSermonFile(f,includeNotes){
  const payload=JSON.stringify(sharePayload(f,includeNotes),null,1);
  const name="عظة-"+editedOf(f).title.replace(/[\\/:*?"<>|«»]/g,"").trim()+".json";
  const file=new File([payload],name,{type:"application/json"});
  if(navigator.canShare&&navigator.canShare({files:[file]})){
   await navigator.share({files:[file],title:editedOf(f).title,
-   text:"ملف عظة من مساعد بناء العظات"+(includeNotes?"":" (دون ملاحظات خاصة)")});
+   text:"ملف عظة من مساعد بناء العظات — Gado · فكرة Samuel Samaan"+(includeNotes?"":" (دون ملاحظات خاصة)")});
  }else{downloadBlob(new Blob([payload],{type:"application/json"}),name);
   toast("نُزّل ملف المشاركة"+(includeNotes?"":" دون ملاحظاتك الخاصة")+" — أرسله لمن تشاء، ويستورده من التطبيق بدمج لا يحذف ملفاته");}}
 
