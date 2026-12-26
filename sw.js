@@ -1,6 +1,6 @@
-const CACHE="sermon-assistant-v16";
+const CACHE="sermon-assistant-v17";
 const OFFLINE_DATA="sermon-offline-data", OFFLINE_IMG="sermon-offline-images";
-const CORE=["./","index.html","app.js","v8.js","bigdata.js","data.js","study.js","lexicon.js","extra.js","commentaries.js","topics2.js","bank.js","manifest.webmanifest","icon-192.png","icon-512.png","bible/books.json"];
+const CORE=["./","index.html","app.js","v8.js","bigdata.js","orig.js","chapter.js","compare.js","integrate.js","data.js","study.js","lexicon.js","extra.js","commentaries.js","topics2.js","bank.js","manifest.webmanifest","icon-192.png","icon-512.png","bible/books.json"];
 self.addEventListener("install",e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(CORE)).then(()=>self.skipWaiting()));});
 self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE&&k!==OFFLINE_DATA&&k!==OFFLINE_IMG).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));});
 self.addEventListener("fetch",e=>{
@@ -8,8 +8,12 @@ self.addEventListener("fetch",e=>{
  const url=new URL(e.request.url);
  const isImage=url.hostname.endsWith("wikimedia.org");
  const isData=url.pathname.includes("/bible/")||url.pathname.includes("/xrefs/")||
+  url.pathname.includes("/orig/")||url.pathname.includes("/kjv/")||
   url.pathname.endsWith("/topics-nave.json")||url.pathname.endsWith("/topics-nave-meta.json")||
-  url.pathname.endsWith("/lexicon-strong.json")||url.pathname.endsWith("/lexicon-strong-meta.json");
+  url.pathname.endsWith("/lexicon-strong.json")||url.pathname.endsWith("/lexicon-strong-meta.json")||
+  url.pathname.endsWith("/chapter-places.json")||url.pathname.endsWith("/chapter-places-meta.json")||
+  url.pathname.endsWith("/chapter-images.json")||url.pathname.endsWith("/chrono.json")||
+  url.pathname.endsWith("/variants.json");
  e.respondWith((async()=>{
   const hit=await caches.match(e.request);
   if(hit&&(isImage||isData))return hit;

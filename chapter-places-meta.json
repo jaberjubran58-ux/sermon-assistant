@@ -1,0 +1,19 @@
+{
+ "source": "OpenBible.info Bible Geocoding Data",
+ "sourceUrl": "https://www.openbible.info/geo/",
+ "repoUrl": "https://github.com/openbibleinfo/Bible-Geocoding-Data",
+ "commit": "7eb18a5ee62f27b9b93bd6689ea272d76dd23b8f",
+ "license": "CC BY 4.0",
+ "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+ "attribution": "أماكن الإصحاح وإحداثياتها: OpenBible.info Bible Geocoding Data (CC BY 4.0)",
+ "generated": "2026-12-26",
+ "totalChapters": 1189,
+ "places": 1342,
+ "placesLocated": 1328,
+ "placesHighConfidence": 849,
+ "placesArabicNamed": 384,
+ "chaptersWithPlaces": 860,
+ "chaptersWithLocatedPlaces": 852,
+ "verseMentions": 8738,
+ "method": "Best (highest time-weighted confidence) identification per place; confidence stored as conf/10 percent. OpenStreetMap-sourced coordinates (ODbL) excluded. Verse occurrences from the dataset, named instances only; ESV-based versification may differ from Van Dyck by a verse in a few chapters. Arabic names hand-written for the most-mentioned places; the rest keep the English name."
+}
