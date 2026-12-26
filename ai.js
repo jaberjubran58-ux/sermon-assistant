@@ -25,7 +25,9 @@ const CORE_GUARDRAILS=`قواعد تدقيق ثابتة لا يلغيها أي �
 - في أسئلة الأعمار والتواريخ: فرّق بين المذكور صراحة والمستنتج حسابيًا والرأي/الاجتهاد، ولا تختلق رقمًا.`;
 
 function settings(){
- try{return JSON.parse(localStorage.getItem(SETTINGS_KEY)||"{}")||{};}catch(e){return{};}
+ try{const s=JSON.parse(localStorage.getItem(SETTINGS_KEY)||"{}")||{};
+  if(s.model==="gemini-2.5-flash")s.model="gemini-3.5-flash-lite";
+  return s;}catch(e){return{};}
 }
 function saveSettings(s){localStorage.setItem(SETTINGS_KEY,JSON.stringify(s));}
 function systemPrompt(){
@@ -40,7 +42,7 @@ function validEndpoint(url){
 const PROVIDERS={
  gemini:{label:"Google Gemini — فيه خطة مجانية (الأسهل للبدء)",
   url:"https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
-  model:"gemini-2.5-flash",keyUrl:"https://aistudio.google.com/apikey",
+  model:"gemini-3.5-flash-lite",keyUrl:"https://aistudio.google.com/apikey",
   steps:["افتح رابط مفاتيح Gemini في الأسفل وسجّل دخولك بحساب Google.",
    "اضغط «Create API key» (إنشاء مفتاح) واختر مشروعًا أو أنشئ مشروعًا جديدًا.",
    "انسخ المفتاح الذي يظهر، وارجع إلى هنا والصقه في خانة «المفتاح الخاص بك».",
@@ -108,7 +110,8 @@ async function callAI(messages,opts){
    const hints={400:"الطلب أو اسم الموديل غير مقبول عند الخدمة؛ تحقق من الموديل.",
     401:"المفتاح مرفوض؛ تحقق أنك نسخته كاملًا دون مسافات، وأنه مفتاح الخدمة المختارة نفسها.",
     403:"المفتاح لا يملك صلاحية لهذا الموديل أو الخدمة؛ تحقق من حسابك وصلاحيات المفتاح.",
-    404:"الرابط أو الموديل غير موجود؛ اختر الخدمة من القائمة ليُملأ الرابط والموديل تلقائيًا.",
+    404:"الرابط أو الموديل غير موجود عند حسابك؛ جرّب الموديل gemini-3.5-flash-lite أو اختر الخدمة من القائمة ليُملأ الرابط والموديل تلقائيًا.",
+    503:"خدمة الذكاء الاصطناعي مضغوطة مؤقتًا؛ انتظر قليلًا وأعد المحاولة، أو جرّب موديلًا أخف مثل gemini-3.5-flash-lite.",
     429:"بلغت حد الاستعمال أو الرصيد عند الخدمة؛ انتظر قليلًا أو تحقق من خطتك وحد الإنفاق."};
    const hint=hints[r.status]||(r.status>=500?"عطل مؤقت عند خدمة الذكاء الاصطناعي؛ جرّب بعد قليل.":
     "تحقق من الرابط والموديل والمفتاح وحد الإنفاق.");
@@ -439,57 +442,100 @@ ${passage}
 قواعد ملزمة: ابقَ داخل هذا النص وسياقه؛ اشرح ما يقوله النص قبل التطبيق؛ فرّق بين النص والتفسير والتطبيق؛ لا تختلق آية أو شاهدًا أو اقتباسًا أو قصة منسوبة لشخص حقيقي؛ أي شاهد إضافي يجب أن تكون متأكدًا من سفره وإصحاحه وآيته وإلا احذفه؛ الأمثلة من الحياة السورية اليومية تكون افتراضية عامة لا وقائع منسوبة؛ المرجعية الكتاب المقدس أولًا ثم العقائد المعمدانية الإنجيلية؛ الناتج مسودة تحتاج مراجعة خادم أو راعٍ.
 اكتب بصوت واعظ يخاطب الجماعة مباشرة، فقرات مترابطة بجمل انتقالية، دون قوائم نقاط إلا العناوين الفرعية المطلوبة.`;
  const sections=[
-  {key:"intro",title:"المقدمة وقراءة النص",target:380,
+  {key:"intro",title:"المقدمة وقراءة النص",target:400,
    ask:"اكتب عنوان العظة في سطر، ثم عنوانًا فرعيًا «المقدمة»، فمقدمة من مشهد سوري يومي وسؤال يمس الجمهور، ثم قدّم النص واقرأ فكرته العامة دون إعادة نسخ الآيات كلها، واختم المقدمة بالفكرة المحورية."},
-  {key:"context",title:"سياق النص وشرحه آية آية",target:900,
-   ask:"اكتب عنوانًا فرعيًا «النص في سياقه وشرحه»، واشرح سياق المقطع القريب والبعيد باختصار موثوق، ثم اشرح الآيات آية آية أو مقطعًا مقطعًا بترتيبها، مبيّنًا معنى الكلمات والتراكيب المؤثرة في المعنى، وما يقوله النص صراحة وما هو تفسير."},
-  {key:"points",title:"نقاط العظة من النص",target:1250,
-   ask:"اكتب عنوانًا فرعيًا «نقاط العظة»، ثم ثلاث نقاط رئيسية مستخرجة من النص نفسه بعناوين فرعية واضحة. كل نقطة: شرح وافٍ من الآيات، وربط بالمسيح والإنجيل إن كان النص يقود إليه بسياقه، ومثال سوري افتراضي، وتطبيق محدد. لا تكرر شرح القسم السابق حرفيًا بل ابنِ عليه."},
-  {key:"apply",title:"التطبيق العملي",target:480,
+  {key:"context",title:"سياق النص",target:450,
+   ask:"اكتب عنوانًا فرعيًا «النص في سياقه»، واشرح سياق المقطع القريب والبعيد، والخلفية التاريخية والثقافية الموثوقة، وحال المخاطبين الأوائل، ولماذا كُتب هذا الكلام لهم، دون اختلاق تفاصيل غير مؤكدة."},
+  {key:"exegesis1",title:"شرح الآيات — الجزء الأول",target:550,
+   ask:"اكتب عنوانًا فرعيًا «شرح النص آية آية»، واشرح النصف الأول من آيات النص آية آية بترتيبها، مبيّنًا معنى الكلمات والتراكيب المؤثرة، وما يقوله النص صراحة وما هو تفسير، مع ربط كل آية بما قبلها."},
+  {key:"exegesis2",title:"شرح الآيات — الجزء الثاني",target:550,
+   ask:"تابع شرح النصف الثاني من آيات النص آية آية بترتيبها تحت العنوان نفسه دون إعادة عنوان جديد، مبيّنًا المعاني والتراكيب المؤثرة والروابط بين الآيات، وما هو نص صريح وما هو تفسير."},
+  {key:"point1",title:"النقطة الأولى من النص",target:420,
+   ask:"اكتب عنوانًا فرعيًا «نقاط العظة»، ثم النقطة الرئيسية الأولى مستخرجة من النص بعنوان واضح: شرح وافٍ من الآيات، ومثال سوري افتراضي، وتطبيق محدد. لا تكرر شرح الآيات حرفيًا بل ابنِ عليه."},
+  {key:"point2",title:"النقطة الثانية من النص",target:420,
+   ask:"اكتب النقطة الرئيسية الثانية مستخرجة من النص بعنوان فرعي واضح: شرح وافٍ من الآيات، وربط بالمسيح والإنجيل إن كان النص يقود إليه بسياقه، ومثال سوري افتراضي، وتطبيق محدد."},
+  {key:"point3",title:"النقطة الثالثة من النص",target:420,
+   ask:"اكتب النقطة الرئيسية الثالثة مستخرجة من النص بعنوان فرعي واضح: شرح وافٍ من الآيات، ومثال سوري افتراضي، وتطبيق محدد، وجملة انتقالية نحو التطبيق العملي."},
+  {key:"apply",title:"التطبيق العملي",target:450,
    ask:"اكتب عنوانًا فرعيًا «التطبيق العملي»، وحوّل حقائق النص إلى خطوات عملية لهذا الأسبوع في البيت والعمل والكنيسة والعلاقات، مع أسئلة فحص قلب، ومراعاة المؤمن والمتردد وغير المؤمن دون إحراج أحد."},
   {key:"end",title:"الخاتمة والدعوة والصلاة",target:300,
    ask:"اكتب عنوانًا فرعيًا «الخاتمة والدعوة»، ولخّص رسالة النص دون أفكار جديدة، ثم دعوة واضحة للاستجابة بحسب النص، واختم بصلاة قصيرة. لا تضف وعودًا لا يقولها النص."}
  ];
+ const dedupeParas=text=>{
+  const seen=new Set(),out=[];
+  for(const para of String(text||"").split(/\n{2,}/)){
+   const key=para.replace(/\s+/g," ").trim();
+   if(key.length>80&&seen.has(key))continue;
+   if(key)seen.add(key);out.push(para);
+  }
+  return out.join("\n\n");
+ };
  const parts=[];let doneWords=0;
+ const report=(stage,index)=>{if(onProgress)onProgress({stage,index,total:sections.length,words:doneWords});};
  for(let i=0;i<sections.length;i++){
   const sec=sections[i];
-  if(onProgress)onProgress({stage:sec.title,index:i+1,total:sections.length,words:doneWords});
+  report(sec.title,i+1);
   const prompt=base+"\n\nالقسم المطلوب الآن فقط: "+sec.title+". "+sec.ask+
-   "\nطول هذا القسم نحو "+sec.target+" كلمة (بين "+Math.round(sec.target*0.9)+" و"+Math.round(sec.target*1.1)+"). لا تكتب الأقسام الأخرى ولا مقدمات عن المهمة."+
-   (parts.length?"\nعناوين ما كُتب قبلًا حتى لا تكرره: "+parts.map(p=>p.title).join("؛ "):"");
-  const text=await callAI([{role:"user",content:prompt}],
-   {temperature:0.5,timeout:180000,maxTokens:4000});
-  parts.push({title:sec.title,text:String(text).trim()});
-  doneWords=countWords(parts.map(p=>p.text).join("\n\n"));
+   "\nطول هذا القسم إلزامي: نحو "+sec.target+" كلمة، ولا يقل عن "+Math.round(sec.target*0.85)+" كلمة. اكتب فقرات كاملة مفصّلة لا ملخصًا. لا تكتب الأقسام الأخرى ولا مقدمات عن المهمة ولا تعليقًا على عدد الكلمات."+
+   (parts.length?"\nعناوين ما كُتب قبلًا حتى لا تكرره: "+parts.map(x=>x.title).join("؛ "):"");
+  let text=String(await callAI([{role:"user",content:prompt}],
+   {temperature:0.5,timeout:240000,maxTokens:Math.max(2500,sec.target*4)})).trim();
+  // إكمال القسم نفسه بجولات متكررة إن توقف النموذج مبكرًا
+  let guard=0;
+  while(countWords(text)<sec.target*0.8&&guard<4){
+   guard++;
+   const need=Math.max(150,sec.target-countWords(text));
+   report(sec.title+" — إكمال القسم (جولة "+guard+")",i+1);
+   const cont=base+"\n\nهذا قسم «"+sec.title+"» من عظة، كُتب منه حتى الآن "+countWords(text)+
+    " كلمة والمطلوب نحو "+sec.target+" كلمة. تابع القسم نفسه مباشرة بنحو "+need+
+    " كلمة إضافية: عمّق الشرح والأمثلة والتطبيق من النص نفسه، دون إعادة العنوان، ودون تكرار ما كُتب، ودون الانتقال لقسم آخر، ودون خاتمة.\n\nما كُتب من القسم حتى الآن:\n"+text.slice(-6000);
+   const more=String(await callAI([{role:"user",content:cont}],
+    {temperature:0.5,timeout:240000,maxTokens:Math.max(2000,need*4)})).trim();
+   if(countWords(more)<20)break;
+   text=dedupeParas(text+"\n\n"+more);
+   doneWords=countWords(parts.map(x=>x.text).concat(text).join("\n\n"));report(sec.title,i+1);
+  }
+  parts.push({title:sec.title,text});
+  doneWords=countWords(parts.map(x=>x.text).join("\n\n"));report(sec.title,i+1);
  }
- let full=parts.map(p=>p.text).join("\n\n");
- let words=countWords(full);
+ let full=dedupeParas(parts.map(x=>x.text).join("\n\n"));
+ let words=countWords(full);doneWords=words;
+ // جولات إكمال عامة متكررة حتى الدخول في النطاق فعلًا
  let attempts=0;
- while(words<3000&&attempts<3){
+ while(words<3000&&attempts<10){
   attempts++;
-  const need=Math.min(700,3250-words);
-  if(onProgress)onProgress({stage:"إكمال العظة حتى تدخل 3000–3500 كلمة",index:sections.length+attempts,total:sections.length+attempts,words});
+  const need=Math.min(550,3250-words);
+  report("إكمال العظة حتى تدخل 3000–3500 كلمة (جولة "+attempts+")",sections.length+attempts);
   const prompt=base+"\n\nالعظة المكتوبة حتى الآن "+words+" كلمة، والمطلوب النهائي 3000–3500 كلمة. اكتب قسمًا إضافيًا واحدًا بعنوان فرعي «تأمل وتطبيق موسّع من النص» طوله نحو "+need+
-   " كلمة، يعمّق شرح آية أو فكرة من النص نفسه ويضيف تطبيقًا سوريًا عمليًا، دون تكرار حرفي ودون شواهد مختلقة ودون خاتمة جديدة. هذا القسم سيُدرج قبل الخاتمة.\n\nنص العظة حتى الآن:\n"+full.slice(0,12000);
+   " كلمة ولا يقل عن "+Math.round(need*0.85)+" كلمة، يعمّق شرح آية أو فكرة من النص نفسه ويضيف مثالًا سوريًا افتراضيًا وتطبيقًا عمليًا، دون تكرار حرفي ودون حشو ودون شواهد مختلقة ودون خاتمة جديدة. سيُدرج قبل الخاتمة.\n\nعناوين العظة حتى الآن: "+parts.map(x=>x.title).join("؛ ")+
+   "\n\nأواخر ما كُتب حتى لا تكرره:\n"+full.slice(-5000);
   const extra=String(await callAI([{role:"user",content:prompt}],
-   {temperature:0.5,timeout:180000,maxTokens:3000})).trim();
+   {temperature:0.5,timeout:240000,maxTokens:Math.max(2500,need*4)})).trim();
+  if(countWords(extra)<20)break;
   const marker=full.lastIndexOf("الخاتمة والدعوة");
   if(marker>0){
    const head=full.slice(0,marker).replace(/#+\s*$/,"").trimEnd();
    full=head+"\n\n"+extra+"\n\n"+full.slice(marker);
   }else full=full+"\n\n"+extra;
-  words=countWords(full);
+  full=dedupeParas(full);words=countWords(full);doneWords=words;
+  report("إكمال العظة (جولة "+attempts+")",sections.length+attempts);
  }
  if(words>3500){
-  if(onProgress)onProgress({stage:"اختصار العظة حتى تدخل 3000–3500 كلمة",index:sections.length+attempts+1,total:sections.length+attempts+1,words});
-  try{
-   const prompt=base+"\n\nاختصر العظة التالية من "+words+" كلمة إلى نحو 3250 كلمة (بين 3000 و3500)، محافظًا على العنوان والمقدمة وشرح النص آية آية والنقاط الثلاث والتطبيق والخاتمة والدعوة، ودون إضافة شواهد جديدة:\n\n"+full;
-   const shorter=String(await callAI([{role:"user",content:prompt}],
-    {temperature:0.35,timeout:240000,maxTokens:8000})).trim();
-   const w2=countWords(shorter);
-   if(w2>=2500&&w2<words){full=shorter;words=w2;}
-  }catch(e){/* نبقي النص الأطول ونعرض عدده الحقيقي بصدق */}
+  report("اختصار العظة حتى تدخل 3000–3500 كلمة",sections.length+attempts+1);
+  // اختصار محلي آمن: حذف فقرات وسطية زائدة مع إبقاء البداية والخاتمة
+  const paras=full.split(/\n{2,}/);
+  let guard=0;
+  while(countWords(paras.join("\n\n"))>3450&&paras.length>12&&guard<60){
+   guard++;
+   let idx=-1,big=0;
+   for(let i=4;i<paras.length-4;i++){const w=countWords(paras[i]);if(w>big){big=w;idx=i;}}
+   if(idx<0)break;
+   paras.splice(idx,1);
+  }
+  const trimmed=paras.join("\n\n"),w2=countWords(trimmed);
+  if(w2>=3000&&w2<=3500){full=trimmed;words=w2;doneWords=words;}
  }
+ report(words>=3000&&words<=3500?"اكتملت العظة داخل النطاق":"انتهت الكتابة",sections.length+attempts+1);
  return {text:full,words,inRange:words>=3000&&words<=3500,ref,occasion,audience,focus};
 }
 function printSermon(title,text){
@@ -557,6 +603,7 @@ window.openFullSermon=function(f){
  <h2>اكتب عظة كاملة وفق النص</h2>
  <p><b>${esc(sermonTitleOf(f))}</b><br><span class="mut">${esc(f.bookName)} ${f.chapter}: ${f.from}-${f.to} — فاندايك</span></p>
  <p class="mut">الناتج عظة مكتوبة كاملة بين <b>3000 و3500 كلمة</b>: مقدمة، وشرح النص بسياقه آية آية، وثلاث نقاط من النص، وأمثلة وتطبيق سوري عملي، وخاتمة ودعوة وصلاة. تُكتب على أقسام متتابعة مع عدّ كلمات فعلي وإكمال تلقائي حتى تدخل النطاق، أو يظهر عددها الحقيقي إن تعذّر.</p>
+ <div class="word-counter" id="fullCounter" aria-live="polite">عدّاد الكلمات: 0 / الهدف 3000–3500 كلمة</div>
  <p class="mut"><b>حالة الذكاء الاصطناعي:</b> ${esc(aiStatusText(s))}</p>
  ${ready?"":`<div class="warn">بدون مفتاح مفعّل لن تُكتب عظة كاملة ولن يُرسل شيء. افتح الإعدادات وأضف مفتاحك (Gemini فيه خطة مجانية)، أو استعمل الهيكل الموسّع المحلي في الأسفل وهو ليس عظة مكتملة.</div>
  <button class="primary" id="fullGoSettings">افتح إعدادات الربط والمفتاح</button>`}
@@ -566,13 +613,18 @@ window.openFullSermon=function(f){
  <input id="fullAudience" value="جماعة الكنيسة العامة" placeholder="مثال: شباب، عائلات، اجتماع صلاة">
  <label for="fullFocus">التركيز (اختياري)</label>
  <input id="fullFocus" value="${esc(f.focus||"")}" placeholder="مثال: الرجاء في وقت الخوف">
- <button class="primary" id="fullGenerate" ${ready?"":"disabled"}>اكتب العظة الكاملة الآن</button>
+ <button class="primary" id="fullGenerate" aria-disabled="${ready?"false":"true"}">اكتب العظة الكاملة الآن</button>
  <button id="fullOutline">هيكل موسّع محلي دون ذكاء اصطناعي</button>
  <button id="fullSaved">عظاتي الكاملة المحفوظة</button>
  <p id="fullMsg" class="mut" aria-live="polite"></p>
  <div id="fullOut"></div>`);
  return window.openScreen("عظة كاملة 3000–3500 كلمة",html,root=>{
   const msg=root.querySelector("#fullMsg"),out=root.querySelector("#fullOut");
+  const counter=root.querySelector("#fullCounter");
+  const setCounter=w=>{if(!counter)return;
+   counter.textContent="عدّاد الكلمات: "+w+" / الهدف 3000–3500 كلمة"+(w>=3000&&w<=3500?" — داخل النطاق ✓":w>3500?" — فوق النطاق":" — لم يكتمل بعد");
+   counter.classList.toggle("in-range",w>=3000&&w<=3500);};
+  setCounter(0);
   const goSet=root.querySelector("#fullGoSettings");
   if(goSet)goSet.onclick=settingsScreen;
   root.querySelector("#fullSaved").onclick=fullSermonsScreen;
@@ -586,7 +638,7 @@ window.openFullSermon=function(f){
    <button id="fullPrint2">طباعة</button>
    <button id="fullDownload2">تنزيل نصي</button>`;
    const ta=out.querySelector("#fullText"),wc=out.querySelector("#fullWords");
-   const upd=()=>{const w=countWords(ta.value);
+   const upd=()=>{const w=countWords(ta.value);setCounter(w);
     wc.textContent="عدد الكلمات: "+w+(w>=3000&&w<=3500?" — داخل النطاق المطلوب 3000–3500.":" — خارج النطاق المطلوب 3000–3500.");};
    ta.oninput=upd;upd();
    out.querySelector("#fullSave").onclick=()=>{
@@ -607,21 +659,26 @@ window.openFullSermon=function(f){
   };
   const gen=root.querySelector("#fullGenerate");
   if(gen)gen.onclick=async()=>{
-   gen.disabled=true;out.innerHTML="";
+   if(!aiReady(settings())){
+    msg.textContent="لا يمكن كتابة العظة بعد: "+aiStatusText(settings())+" افتح إعدادات الربط والمفتاح، فعّل الذكاء الاصطناعي وأضف مفتاح Gemini المجاني، ثم ارجع واضغط الزر.";
+    if(typeof toast==="function")toast("فعّل الذكاء الاصطناعي وأضف المفتاح أولًا");
+    return;
+   }
+   gen.disabled=true;gen.setAttribute("aria-disabled","true");out.innerHTML="";setCounter(0);
    msg.textContent="جارٍ كتابة العظة على أقسام… لا تغلق التطبيق.";
    try{
     const r=await generateFullSermon(f,{
      occasion:root.querySelector("#fullOccasion").value.trim(),
      audience:root.querySelector("#fullAudience").value.trim(),
      focus:root.querySelector("#fullFocus").value.trim()
-    },p=>{msg.textContent="جارٍ كتابة: "+p.stage+" (القسم "+p.index+") — كلمات مكتوبة حتى الآن: "+p.words;});
+    },p=>{setCounter(p.words||0);msg.textContent="جارٍ كتابة: "+p.stage+" — كلمات مكتوبة حتى الآن: "+p.words+" من هدف 3000–3500.";});
     msg.textContent=r.inRange?
      "اكتملت العظة: "+r.words+" كلمة، داخل النطاق المطلوب. راجع الشواهد قبل الوعظ.":
      "اكتملت الكتابة لكن العدد الحقيقي "+r.words+" كلمة، خارج النطاق المطلوب رغم محاولات الإكمال/الاختصار. يمكنك تحريرها أو إعادة الكتابة.";
     showEditor(sermonTitleOf(f),r.text,"عدد الكلمات الفعلي: "+r.words+".");
    }catch(e){
     msg.textContent=e.message;
-   }finally{gen.disabled=false;}
+   }finally{gen.disabled=false;gen.setAttribute("aria-disabled",aiReady(settings())?"false":"true");}
   };
  },{key:"full-sermon-write:"+f.id,returnOnRender:true});
 };

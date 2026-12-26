@@ -7,7 +7,9 @@ const style=document.createElement("style");
 style.textContent=`
 .back,.screen-back{position:sticky;top:8px;z-index:30;display:inline-block;background:var(--gold);color:#241a05;
  border-color:var(--gold);font-weight:800;font-size:19px;padding:10px 22px;box-shadow:0 4px 16px rgba(0,0,0,.45)}
-body.screen-detail .app-logo{display:none}
+body.screen-detail .app-logo,body.screen-detail footer.about-app{display:none!important}
+#app{min-height:60dvh}
+.screen-loading{padding:28px 8px;text-align:center;font-weight:800}
 .screen-title{margin-top:10px}
 .screen-detail-card{margin-top:14px}
 `;
@@ -69,7 +71,7 @@ function restoreForm(entry){
   if(el&&el.value)el.dispatchEvent(new Event("input",{bubbles:true}));
  }
 }
-function postProcess(entry){
+function postProcess(entry,mode){
  const app=$("#app");if(!app)return;
  if(!entry.root&&!app.querySelector(".back,.screen-back"))
   app.insertAdjacentHTML("afterbegin",backHtml);
@@ -88,12 +90,16 @@ function postProcess(entry){
  if(q&&state.searchQuery)q.value=state.searchQuery;
  restoreForm(entry);
  if(typeof window.__enhanceScreen==="function"){
-  try{window.__enhanceScreen(entry,app);}catch(e){console.warn(e);}
+  try{window.__enhanceScreen(entry,app,mode);}catch(e){console.warn(e);}
  }
 }
 async function showEntry(entry,mode){
  const seq=++renderSeq;current=entry;navBusy=true;
  if(document.body)document.body.classList.toggle("screen-detail",!entry.root);
+ // شاشة مستقلة فعلًا: امسح محتوى الشاشة السابقة فورًا واصعد للأعلى قبل أي رسم غير متزامن
+ const appEl=$("#app");
+ if(appEl){appEl.innerHTML=(entry.root?"":backHtml)+'<p class="screen-loading" aria-live="polite">جارٍ فتح الشاشة…</p>';appEl.dataset.screenKey=entry.key||"";}
+ window.scrollTo({top:mode==="restore"||mode==="preserve"?(entry.scroll||0):0,behavior:"instant"});
  // الكتم للاستدعاء المتزامن الأول فقط (حتى لا تُسجَّل العروض الداخلية مرتين)،
  // ولا يبتلع نقرة مستخدم أثناء اكتمال رسم غير متزامن.
  suppress=true;
@@ -102,15 +108,16 @@ async function showEntry(entry,mode){
  finally{suppress=false;}
  await renderPromise;
  if(seq!==renderSeq)return;
- postProcess(entry);
+ postProcess(entry,mode);
  navBusy=false;
  const y=mode==="restore"||mode==="preserve"?(entry.scroll||0):0;
  if(mode==="top"){
   const target=document.querySelector("#app .screen-back,#app .back,#app h1");
   if(target&&target.focus)setTimeout(()=>target.focus({preventScroll:true}),0);
  }
- requestAnimationFrame(()=>window.scrollTo(0,y));
- setTimeout(()=>{if(seq===renderSeq)window.scrollTo(0,y);},60);
+ requestAnimationFrame(()=>window.scrollTo({top:y,behavior:"instant"}));
+ setTimeout(()=>{if(seq===renderSeq)window.scrollTo({top:y,behavior:"instant"});},60);
+ setTimeout(()=>{if(seq===renderSeq)window.scrollTo({top:y,behavior:"instant"});},250);
 }
 function commit(entry,replace){
  if(current&&current!==entry)captureForm(current);
