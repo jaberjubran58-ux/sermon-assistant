@@ -839,9 +839,9 @@ async function fullFileText(f){
 }
 
 // ---------- التحميل دون إنترنت: جزئي دون صور / كامل مع الصور ----------
-const OFFLINE_VERSION=8, OFFLINE_DATA_CACHE="sermon-offline-data", OFFLINE_IMG_CACHE="sermon-offline-images";
-const OFFLINE_PARTIAL_MB="نحو 9.6 ميغابايت على الهاتف (نحو 2 ميغابايت تحميلاً مضغوطاً)";
-const OFFLINE_FULL_MB="نحو 14.9 ميغابايت على الهاتف (البيانات + 54 صورة أثرية بنحو 5 ميغابايت)";
+const OFFLINE_VERSION=9, OFFLINE_DATA_CACHE="sermon-offline-data", OFFLINE_IMG_CACHE="sermon-offline-images";
+const OFFLINE_PARTIAL_MB="نحو 16.8 ميغابايت على الهاتف (نحو 4.6 ميغابايت تحميلاً مضغوطاً) — يشمل 344,799 شاهداً متقاطعاً و22,212 موضوعاً وقاموس سترونج الكامل 14,197 مدخلاً";
+const OFFLINE_FULL_MB="نحو 21.8 ميغابايت على الهاتف (البيانات كلها + 54 صورة أثرية بنحو 5 ميغابايت)";
 function offlineCardHtml(){
  return `<div class="card" id="offlineCard"><h2>⬇️ التحميل دون إنترنت</h2>
  <p class="mut">حمّل بيانات التطبيق على هاتفك لتستخدمه كاملاً بلا إنترنت: النص فاندايك كله (66 سفراً)، دراسات الخلفيات، القاموس، الشواهد والمواضيع. ملفات عظاتك وملاحظاتك محفوظة على هاتفك أصلاً ولا يمسّها التحميل ولا الحذف.</p>

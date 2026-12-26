@@ -1,0 +1,9 @@
+{
+  "source": "Nave's Topical Bible (Orville J. Nave, 1896/1897), CCEL ThML XML as declared TextSource of the CrossWire SWORD module 'Nave'",
+  "sourceUrl": "https://ccel.org/ccel/n/nave/bible.xml",
+  "license": "Public Domain (CrossWire SWORD module nave.conf: DistributionLicense=Public Domain; original work 1896/1897)",
+  "totalTopics": 22212,
+  "totalRefs": 77800,
+  "generated": "2026-12-26",
+  "note": "Flattened subtopics 'TOPIC — subtopic'; verseIdx is the 0-based global verse index in www/bible/books.json order (31104 verses, Van Dyck numbering); a range is [startIdx, endIdx] and a chapter-only reference is stored as its whole-chapter range; totalRefs counts each range once (213125 verses when ranges are expanded); 26 source references dropped for not matching the 66-book Van Dyck numbering (incl. PrAzar/Wis and source encoding errors such as Col.8.16); cross-reference-only 'See …' headings omitted."
+}

@@ -1,0 +1,10 @@
+{
+  "source": "Open Scriptures, Strong's Dictionaries of Hebrew and Greek (openscriptures/strongs): hebrew/strongs-hebrew-dictionary.js and greek/strongs-greek-dictionary.js",
+  "sourceUrl": "https://github.com/openscriptures/strongs",
+  "license": "CC-BY-SA (Creative Commons Attribution-ShareAlike; version not specified in source file headers; Copyright 2009 Greek / 2010 Hebrew, Open Scriptures)",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/",
+  "hebrewCount": 8674,
+  "greekCount": 5523,
+  "generated": "2026-12-26",
+  "note": "Attribution: Strong's Hebrew (1894) and Greek (1890) dictionaries by James Strong (public domain), JSON version by Open Scriptures under CC-BY-SA; adaptations must be shared under the same license. Format: {\"H\":[[num,lemma,translit,pron,definition],...],\"G\":[...]} sorted by Strong number. Definition is English as in the source: strongs_def merged with kjv_def as '; KJV: ...' (derivation omitted). Hebrew translit is the source xlit field; the Greek source has no pronunciation field, so Greek pron is an empty string. Built by build-strong.py; raw downloads kept in /tmp/strongs-raw/."
+}
