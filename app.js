@@ -3,9 +3,13 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const LS="sermon-assistant-v1", LS_AI="sermon-assistant-ai";
 let books=[], bookCache={}, state={view:"home",fileId:null,tab:"structure"};
+const LS_TOMB="sermon-deleted-v1";
+function tombstones(){try{const t=JSON.parse(localStorage.getItem(LS_TOMB));return Array.isArray(t)?t:[];}catch(e){return[];}}
+function addTombstone(id){const t=tombstones();if(!t.includes(id)){t.push(id);localStorage.setItem(LS_TOMB,JSON.stringify(t));}}
 function loadFiles(){
- try{const f=JSON.parse(localStorage.getItem(LS)); if(Array.isArray(f)&&f.length) return f;}catch(e){}
- return JSON.parse(JSON.stringify(SEED_FILES));
+ const tomb=new Set(tombstones());
+ try{const f=JSON.parse(localStorage.getItem(LS)); if(Array.isArray(f)) return f.filter(x=>x&&!tomb.has(x.id));}catch(e){}
+ return JSON.parse(JSON.stringify(SEED_FILES)).filter(x=>!tomb.has(x.id));
 }
 let files=loadFiles();
 function saveFiles(){localStorage.setItem(LS,JSON.stringify(files));}
@@ -64,7 +68,7 @@ async function renderHome(app){
   <div id="msg" class="mut"></div>
  </div>
  <h2>ملفات عظات محفوظة</h2><input id="fileSearch" placeholder="ابحث في ملفاتك بالسفر أو العنوان أو التركيز...">
- <div id="saved">${files.map(f=>`<button class="filebtn" data-open="${f.id}">${esc(f.bookName)} ${f.chapter}: ${f.from}-${f.to} — ${esc(f.titles[f.chosenTitle]||"")}</button>`).join("")||'<p class="mut">لا ملفات بعد.</p>'}</div>
+ <div id="saved">${files.map(f=>`<button class="filebtn" data-open="${f.id}">${esc(f.bookName)} ${f.chapter}: ${f.from}-${f.to} — ${esc((f.edited&&f.edited.title)||f.titles[f.chosenTitle]||"")}</button>`).join("")||'<p class="mut">لا ملفات بعد.</p>'}</div>
  <div class="card">
   <h3>نسخ احتياطي</h3>
   <button id="export">تصدير ملفاتي JSON</button>
@@ -99,9 +103,16 @@ async function renderHome(app){
   try{const f=await generateFile(s);files.unshift(f);saveFiles();state.fileId=f.id;state.tab="structure";state.view="file";render();}
   catch(e){$("#msg").textContent="تعذّر التوليد: "+e.message;}};
  document.querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>{state.fileId=b.dataset.open;state.tab="structure";state.view="file";render();});
- $("#export").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(files,null,1)],{type:"application/json"}));a.download="ملفات-عظاتي.json";a.click();};
+ $("#export").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify({files:files,deleted:tombstones()},null,1)],{type:"application/json"}));a.download="ملفات-عظاتي.json";a.click();};
  $("#importBtn").onclick=()=>$("#importFile").click();
- $("#importFile").onchange=async e=>{try{const f=JSON.parse(await e.target.files[0].text());if(!Array.isArray(f))throw 0;files=f;saveFiles();toast("تم الاستيراد");render();}catch(_){toast("ملف غير صالح");}};
+ $("#importFile").onchange=async e=>{try{const raw=JSON.parse(await e.target.files[0].text());
+  const inc=Array.isArray(raw)?raw:(raw&&Array.isArray(raw.files)?raw.files:null); if(!inc)throw 0;
+  if(raw&&Array.isArray(raw.deleted))raw.deleted.forEach(addTombstone);
+  const tomb=new Set(tombstones());let added=0,skipped=0;
+  for(const f of inc){if(!f||!f.id||tomb.has(f.id)||files.some(x=>x.id===f.id)){skipped++;continue;}files.push(f);added++;}
+  files=files.filter(x=>!tomb.has(x.id));saveFiles();
+  toast(`تم الدمج: أُضيف ${added} ملفاً، وتُرك ${skipped} (موجود أو محذوف) دون حذف أي ملف حالي`);render();
+ }catch(_){toast("ملف غير صالح");}};
  const fsrch=$("#fileSearch"); if(fsrch)fsrch.oninput=e=>{const q=norm(e.target.value);document.querySelectorAll("[data-open]").forEach(b=>{const f=files.find(x=>x.id===b.dataset.open);b.style.display=!q||norm(JSON.stringify(f)).includes(q)?"":"none";});};
  const ai=JSON.parse(localStorage.getItem(LS_AI)||"{}");
  $("#aiUrl").value=ai.url||"";$("#aiModel").value=ai.model||"";$("#aiKey").value=ai.key||"";
@@ -132,7 +143,7 @@ async function renderFile(app){
  else if(state.tab==="original") body=await tabOriginal(f);
  else if(state.tab==="maps") body=tabMaps(f);
  app.innerHTML=`<button class="back" id="back">→ رجوع</button>
- <div class="title-big">${esc(f.titles[f.chosenTitle]||"")}</div>
+ <div class="title-big">${esc((f.edited&&f.edited.title)||f.titles[f.chosenTitle]||"")}</div>
  <p style="text-align:center" class="mut">${esc(f.bookName)} ${f.chapter}: ${f.from}-${f.to} — فاندايك${f.occasion?" · "+esc(f.occasion):""}${f.focus?" · تركيز: "+esc(f.focus):""}</p>
  <button class="danger" id="del">حذف الملف</button> <button id="dup">تكرار الملف</button> <button id="copyFile">نسخ الملف كاملاً</button>
  <div class="tabs">${TABS.map(([k,n])=>`<button data-tab="${k}" class="${state.tab===k?"on":""}">${n}</button>`).join("")}</div>
@@ -142,7 +153,7 @@ async function renderFile(app){
  <button class="primary" id="saveNotes">حفظ الملاحظات</button>
  <button id="copyAll">نسخ هيكل العظة كاملاً</button></div>`;
  $("#back").onclick=()=>{state.view="home";render();};
- $("#del").onclick=()=>{if(confirm("حذف هذا الملف نهائياً؟")){files=files.filter(x=>x.id!==f.id);saveFiles();state.view="home";render();toast("حُذف الملف");}};
+ $("#del").onclick=()=>{if(confirm("حذف هذا الملف نهائياً؟ لن يعود بعد التحديث أو الاستيراد.")){addTombstone(f.id);files=files.filter(x=>x.id!==f.id);saveFiles();state.view="home";render();toast("حُذف الملف ولن يعود");}};
  document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{state.tab=b.dataset.tab;render();window.scrollTo(0,0);});
  $("#saveNotes").onclick=()=>{f.notes=$("#notes").value;saveFiles();toast("حُفظت الملاحظات");};
  $("#copyAll").onclick=async()=>{await navigator.clipboard.writeText(structureText(f));toast("نُسخ هيكل العظة كاملاً");};
@@ -828,7 +839,7 @@ async function fullFileText(f){
 }
 
 // ---------- التحميل دون إنترنت: جزئي دون صور / كامل مع الصور ----------
-const OFFLINE_VERSION=7, OFFLINE_DATA_CACHE="sermon-offline-data", OFFLINE_IMG_CACHE="sermon-offline-images";
+const OFFLINE_VERSION=8, OFFLINE_DATA_CACHE="sermon-offline-data", OFFLINE_IMG_CACHE="sermon-offline-images";
 const OFFLINE_PARTIAL_MB="نحو 9.6 ميغابايت على الهاتف (نحو 2 ميغابايت تحميلاً مضغوطاً)";
 const OFFLINE_FULL_MB="نحو 14.9 ميغابايت على الهاتف (البيانات + 54 صورة أثرية بنحو 5 ميغابايت)";
 function offlineCardHtml(){
@@ -851,7 +862,7 @@ function offlineCardHtml(){
  </div></div>`;
 }
 function offlineCoreFiles(){
- const base=["./","index.html","app.js","data.js","study.js","lexicon.js","extra.js","manifest.webmanifest","icon-192.png","icon-512.png","bible/books.json"];
+ const base=["./","index.html","app.js","data.js","study.js","lexicon.js","extra.js","commentaries.js","topics2.js","bank.js","v8.js","manifest.webmanifest","icon-192.png","icon-512.png","bible/books.json"];
  return base.concat((books||[]).map(b=>"bible/"+b.code+".json"));
 }
 function offlineImageUrls(){

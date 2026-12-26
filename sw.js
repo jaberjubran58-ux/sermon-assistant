@@ -1,6 +1,6 @@
-const CACHE="sermon-assistant-v7";
+const CACHE="sermon-assistant-v8";
 const OFFLINE_DATA="sermon-offline-data", OFFLINE_IMG="sermon-offline-images";
-const CORE=["./","index.html","app.js","data.js","study.js","lexicon.js","extra.js","manifest.webmanifest","icon-192.png","icon-512.png","bible/books.json"];
+const CORE=["./","index.html","app.js","v8.js","data.js","study.js","lexicon.js","extra.js","commentaries.js","topics2.js","bank.js","manifest.webmanifest","icon-192.png","icon-512.png","bible/books.json"];
 self.addEventListener("install",e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(CORE)).then(()=>self.skipWaiting()));});
 self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE&&k!==OFFLINE_DATA&&k!==OFFLINE_IMG).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));});
 self.addEventListener("fetch",e=>{
