@@ -27,23 +27,7 @@ if(!window.__SRS_GUARD__.allowed){
    '<p style="color:#c9b48f">Gado · S.R.S · فكرة Samuel Samaan</p></div>';
   throw new Error("SRS: unauthorized domain");
 }
-/* منع النسخ السهل جزئياً: قائمة الزر الأيمن واختصارات عرض المصدر،
-   دون المساس بالنسخ المشروع من أزرار النسخ داخل التطبيق. */
-function polite(){
-  var t=document.querySelector(".toast");
-  if(t){t.textContent="النسخ متاح من أزرار النسخ داخل التطبيق 🌹";
-    t.style.display="block";clearTimeout(polite._h);
-    polite._h=setTimeout(function(){t.style.display="none";},2600);}
-}
-document.addEventListener("contextmenu",function(e){
-  if(e.target.closest&&e.target.closest("input,textarea"))return;
-  e.preventDefault();polite();
-});
-document.addEventListener("keydown",function(e){
-  var k=String(e.key||"").toLowerCase();
-  var blocked=e.key==="F12"||
-    ((e.ctrlKey||e.metaKey)&&k==="u")||
-    ((e.ctrlKey||e.metaKey)&&e.shiftKey&&(k==="i"||k==="j"||k==="c"));
-  if(blocked){e.preventDefault();polite();}
-});
+/* لا نمنع قائمة السياق أو اختصارات المتصفح: ذلك يضر إمكانية الوصول والنسخ المشروع
+   ولا يحمي كودًا يعمل عند العميل حماية فعلية. الحماية هنا إشعار حقوق وعلامتان
+   وتنبيه نطاق يردع إعادة النشر العابرة، مع بقاء الرابط الأصلي مجانيًا. */
 })();

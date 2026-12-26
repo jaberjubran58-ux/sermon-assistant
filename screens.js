@@ -27,15 +27,15 @@ function relevantState(){
 }
 function stateKey(s){return "state:"+JSON.stringify(s||relevantState());}
 function isRootState(s){return (s.view==="home"||s.view==="study")&&!s.topic&&s.naveTopic==null;}
-const backHtml=`<button type="button" class="screen-back" data-screen-back="1">→ رجوع</button>`;
+const backHtml=`<button type="button" class="screen-back" data-screen-back="1" aria-label="رجوع إلى الشاشة السابقة">→ رجوع</button>`;
 
 function captureForm(entry){
  if(!entry)return;
  entry.scroll=window.scrollY||0;
  const data={};
- document.querySelectorAll("#app input[id],#app select[id],#app textarea[id],#app [data-plan]").forEach(el=>{
+ document.querySelectorAll("#app input[id],#app select[id],#app textarea[id],#app [data-plan],#app [data-edit]").forEach(el=>{
   if(el.type==="password"||el.type==="file")return;
-  const k=el.id?"#"+el.id:'[data-plan="'+el.dataset.plan+'"]';
+  const k=el.id?"#"+el.id:(el.dataset.plan?'[data-plan="'+el.dataset.plan+'"]':'[data-edit="'+el.dataset.edit+'"]');
   data[k]={value:el.value,checked:!!el.checked};
  });
  entry.form=data;
@@ -58,6 +58,11 @@ function restoreForm(entry){
  for(const [k,v] of entries){
   const el=document.querySelector("#app "+k);
   if(el&&el.type!=="checkbox"&&el.type!=="radio"&&v.value!=null)el.value=v.value;
+ }
+ for(const [k] of entries){
+  if(!k.startsWith("[data-edit"))continue;
+  const el=document.querySelector("#app "+k);
+  if(el)el.dispatchEvent(new Event("input",{bubbles:true}));
  }
  for(const id of ["bf","topicQ","chronoQ","tlBigQ","varQ","bankQ","fileSearch","lexQ"]){
   const el=document.querySelector("#app #"+id);
@@ -82,6 +87,9 @@ function postProcess(entry){
  const q=app.querySelector("#q");
  if(q&&state.searchQuery)q.value=state.searchQuery;
  restoreForm(entry);
+ if(typeof window.__enhanceScreen==="function"){
+  try{window.__enhanceScreen(entry,app);}catch(e){console.warn(e);}
+ }
 }
 async function showEntry(entry,mode){
  const seq=++renderSeq;current=entry;
@@ -96,6 +104,10 @@ async function showEntry(entry,mode){
  if(seq!==renderSeq)return;
  postProcess(entry);
  const y=mode==="restore"||mode==="preserve"?(entry.scroll||0):0;
+ if(mode==="top"){
+  const target=document.querySelector("#app .screen-back,#app .back,#app h1");
+  if(target&&target.focus)setTimeout(()=>target.focus({preventScroll:true}),0);
+ }
  requestAnimationFrame(()=>window.scrollTo(0,y));
  setTimeout(()=>{if(seq===renderSeq)window.scrollTo(0,y);},60);
 }
@@ -104,11 +116,11 @@ function commit(entry,replace){
  if(replace&&navIndex>=0){
   entry.historyPushed=!!(current&&current.historyPushed);
   navStack[navIndex]=entry;
-  try{history.replaceState({__screenIndex:navIndex},"",location.href);}catch(e){}
+  try{history.replaceState({__screenIndex:navIndex},"","#/screen/"+navIndex);}catch(e){}
  }else{
   navStack=navStack.slice(0,navIndex+1);
   navStack.push(entry);navIndex=navStack.length-1;
-  try{history.pushState({__screenIndex:navIndex},"",location.href);entry.historyPushed=true;}
+  try{history.pushState({__screenIndex:navIndex},"","#/screen/"+navIndex);entry.historyPushed=true;}
   catch(e){entry.historyPushed=false;}
  }
  current=entry;
@@ -128,7 +140,10 @@ async function openScreen(title,html,wire,opts){
   returnOnRender:!!opts.returnOnRender,stateSnapshot:clone(relevantState())};
  entry.render=async()=>{
   const app=$("#app");
-  app.innerHTML=backHtml+(title?`<h1 class="screen-title">${esc(title)}</h1>`:"")+html;
+  app.innerHTML=backHtml+(title?`<h1 class="screen-title">${esc(title)}</h1>`:"");
+  if(html instanceof Node)app.appendChild(html);
+  else if(Array.isArray(html))html.forEach(n=>{if(n instanceof Node)app.appendChild(n);});
+  else app.insertAdjacentHTML("beforeend",html||"");
   if(wire)await wire(app);
  };
  commit(entry,!!opts.replace);
@@ -186,7 +201,7 @@ doSearch=async function(raw){
 const _offlineCoreFilesScreens=offlineCoreFiles;
 offlineCoreFiles=function(){
  const list=_offlineCoreFilesScreens();
- return list.includes("screens.js")?list:list.concat("screens.js");
+ return list.concat(["screens.js","ui.js","ai.js"].filter(x=>!list.includes(x)));
 };
 
 async function goBack(){
@@ -195,7 +210,7 @@ async function goBack(){
   history.back();return true;
  }
  captureForm(current);navIndex--;
- try{history.replaceState({__screenIndex:navIndex},"",location.href);}catch(e){}
+ try{history.replaceState({__screenIndex:navIndex},"","#/screen/"+navIndex);}catch(e){}
  await showEntry(navStack[navIndex],"restore");
  return true;
 }
@@ -222,7 +237,7 @@ if(window.MutationObserver){
  const mo=new MutationObserver(muts=>{
   for(const m of muts)for(const n of m.addedNodes)
    if(n&&n.id==="pulpit"){
-    try{history.pushState({__screenIndex:navIndex,pulpit:true},"",location.href);}catch(e){}
+    try{history.pushState({__screenIndex:navIndex,pulpit:true},"","#/screen/"+navIndex);}catch(e){}
    }
  });
  mo.observe(document.body,{childList:true});
@@ -233,7 +248,7 @@ if(window.MutationObserver){
 }
 // البطاقات القابلة للطي (كلمات/شواهد/فروق/حقوق) تفتح شاشة مستقلة لا أسفل المحتوى
 document.addEventListener("click",e=>{
- const sum=e.target.closest?e.target.closest("details.wordcard>summary,footer.about-app details>summary"):null;
+ const sum=e.target.closest?e.target.closest("details>summary"):null;
  if(!sum||sum.closest("[data-screen-detail]"))return;
  if(e.target.closest("button,a,input,select,textarea"))return;
  e.preventDefault();e.stopPropagation();
@@ -245,12 +260,25 @@ document.addEventListener("click",e=>{
   if(typeof wireOriginal==="function")wireOriginal(root);
   if(typeof origWireVerseLists==="function")origWireVerseLists(root);
   if(typeof wireSermonRef==="function")wireSermonRef(root);
+  root.querySelectorAll("[data-sermonref2]").forEach(b=>b.onclick=async()=>{
+   const [code,ch,from,to]=b.dataset.sermonref2.split("|");
+   const f=await generateFile({code,ch:+ch,from:+from,to:+to,occasion:"عظة أحد",focus:""});
+   files.unshift(f);saveFiles();state.fileId=f.id;state.tab="structure";state.view="file";render();window.scrollTo(0,0);
+  });
+  root.querySelectorAll("[data-cmpcompare]").forEach(b=>b.onclick=()=>{
+   const [code,ch,v]=b.dataset.cmpcompare.split("|");
+   state.compareSel={code,ch:+ch,from:+v,to:+v};state.view="compare";render();window.scrollTo(0,0);
+  });
+  root.querySelectorAll("[data-copyword]").forEach(b=>b.onclick=async()=>{
+   const w=(typeof _wordCards!=="undefined")?_wordCards[+b.dataset.copyword]:null;
+   if(w&&typeof wordCardText==="function"){await navigator.clipboard.writeText(wordCardText(w));toast("نُسخت بطاقة الكلمة");}
+  });
  },{key:"detail:"+title+":"+Date.now()});
 },true);
 
 const initial=makeStateEntry(relevantState());
 navStack=[initial];navIndex=0;current=initial;
-try{history.replaceState({__screenIndex:0},"",location.href);initial.historyPushed=true;}
+try{history.replaceState({__screenIndex:0},"","#/screen/0");initial.historyPushed=true;}
 catch(e){initial.historyPushed=false;}
 showEntry(initial,"top");
 window.__screens={openScreen,goBack,stack:()=>navStack.map(x=>x.key),index:()=>navIndex};
