@@ -399,20 +399,27 @@ function commentaryForPassage(code,ch,from,to,bookName){
  return sources.map(src=>{
   const url=commentatorUrl(src,code,ch);
   const text=exact&&exact[src.key]?exact[src.key]:null;
-  return {src,url,text,
-   label:text?"شرح هذا المقطع بتصرف أمين عن منهج المفسر وتركيزه — ليس اقتباساً حرفياً؛ النص الأصلي الكامل من رابط المصدر"
-             :"لا شرح محفوظاً لهذا المقطع عندنا؛ افتح رابط المصدر لقراءة شرح "+(bookName||"")+" "+ch+" عند هذا المفسر بنفسه، ولا تنسب إليه كلاماً لم تقرأه"};
+  const full=src.fullText===true;
+  return {src,url,text,full,
+   label:full
+     ?(text?"ملخص عربي بتصرف عن منهج المفسر وتركيزه — ليس اقتباساً حرفياً؛ النص الكامل لشرح هذا الإصحاح من زر «النص الكامل»"
+            :"لا ملخص محفوظاً لهذا المقطع عندنا؛ النص الكامل لشرح "+(bookName||"")+" "+ch+" عند هذا المفسر من زر «النص الكامل»، ولا تنسب إليه كلاماً لم تقرأه")
+     :(text?"ملخص عربي بتصرف فقط — ليس اقتباساً حرفياً، ولا نص كامل لهذا المفسر هنا لأنه محمي بحقوق النشر"
+            :"لا ملخص محفوظاً لهذا المقطع عندنا، ولا نص كامل لهذا المفسر هنا لأنه محمي بحقوق النشر؛ يُراجع شرحه في كتابه المطبوع أو الإلكتروني المشترى، ولا تنسب إليه كلاماً لم تقرأه")};
  });
 }
 function commentariesHtml(code,ch,from,to,bookName){
  const rows=commentaryForPassage(code,ch,from,to,bookName);
  return `<div class="card"><h2>تفاسير هذا المقطع — السبعة المعتمدون</h2>
  <p class="mut">أمانة صارمة: لا اقتباس مختلق. هنري وجيل وبارنز وكلارك نصوصهم الأصلية مشاع عام وتُقرأ كاملة من روابطهم؛ كوزيك متاح مجاناً على موقعه بحقوقه؛ ماكدونالد وناشد حنا محميان بحقوق فلا نقل حرفي منهما. الشروح العربية هنا بتصرف أمين موسوم، والنص الكتابي هو الأساس.</p>
- ${rows.map(({src,url,text,label})=>`<h3>${esc(src.name)}</h3>
+ ${rows.map(({src,url,text,label,full})=>`<h3>${esc(src.name)}</h3>
  <small class="src">${esc(src.work)} — ${esc(src.rights)}</small>
  ${text?`<p>${esc(text)}</p>`:""}
  <p class="mut">${esc(label)}</p>
- ${url?`<p><a href="${esc(url)}" target="_blank" rel="noopener" style="color:var(--gold)">🔗 مصدر الشرح: ${esc(src.name)} — ${esc(bookName||"")} ${ch}</a></p>`:""}
+ ${src.accessNote?`<p class="mut">${esc(src.accessNote)}</p>`:""}
+ ${url?(full
+   ?`<p><a href="${esc(url)}" target="_blank" rel="noopener" style="display:inline-block;padding:8px 16px;border:1px solid var(--gold);border-radius:8px;color:var(--gold);text-decoration:none;font-weight:bold">📖 النص الكامل — ${esc(src.name)}: ${esc(bookName||"")} ${ch}</a></p>`
+   :`<p><a href="${esc(url)}" target="_blank" rel="noopener" style="color:var(--gold)">🔗 ${src.key==="nashid"?"صفحة المؤلف لدى الناشر":"صفحة الناشر"} — لا نص كامل هنا: ${esc(src.name)}</a></p>`):""}
  ${src.note?`<p class="mut">${esc(src.note)}</p>`:""}`).join("")}
  <h3>مقارنة المناهج وورقة عمل</h3>${commentaryCompareHtml()}
  ${typeof COMMENTARY_WORKSHEET!=="undefined"?`<table class="cmp"><tr><th>المفسر</th><th>سؤالك لشرحه</th><th>يمتاز / احذر</th></tr>${COMMENTARY_WORKSHEET.map(r=>`<tr>${r.map(c=>`<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</table>`:""}
