@@ -555,21 +555,45 @@ function allTopics(){
  return [...seen.values()];
 }
 renderTopics=async function(app){
- await loadBooks();
- const ALL=allTopics(),sel=state.topic;
- let body="";
- if(sel){const t=ALL.find(x=>x[0]===sel);
+ const sel=state.topic;
+ if(sel){
+  // شاشة مستقلة: لا قائمة فهرس فوق التفاصيل ولا تحتها
+  app.innerHTML=`<button class="back screen-back" id="back">→ رجوع</button>
+  <h1>موضوع كتابي</h1><div id="topicBody"><p class="mut">جارٍ تحميل الموضوع…</p></div>`;
+  window.scrollTo(0,0);
+  $("#back").onclick=()=>{state.topic=null;state.naveTopic=null;state.view="topics";
+   state.restoreTopicScroll=state.topicListScroll||0;render();};
+  const bodyEl=$("#topicBody");
+  await loadBooks();
+  const t=allTopics().find(x=>x[0]===sel);
+  let body="";
   if(t){body=`<div class="card"><h2>موضوع: ${esc(t[0])} (${t[1].length} شاهداً)</h2>`;
    for(const [c,ch,v] of t[1]){const b=bookByCode(c);
     body+=`<h3>${esc(b?shortName(b):c)} ${ch}: ${v}</h3><p class="verse">${esc(await refText(c,ch,v))}</p>
     <button data-passage="${c}|${ch}|${v}|${v}">ادرس هذا الشاهد</button>
     <button data-sermonref="${c}|${ch}|${v}|${v}">جهّز عظة من الشاهد</button>`;}
-   body+="</div>";}}
- app.innerHTML=`<button class="back" id="back">→ رجوع</button><h1>فهرس المواضيع الكتابية (${ALL.length} موضوعاً)</h1>
+   body+="</div>";}
+  if(!document.contains(bodyEl)||state.topic!==sel)return;
+  bodyEl.innerHTML=body||'<div class="card"><p>لم يُعثر على هذا الموضوع في الفهرس.</p></div>';
+  wireStudyLinks(bodyEl);wireSermonRef(bodyEl);
+  return;
+ }
+ await loadBooks();
+ const ALL=allTopics();
+ app.innerHTML=`<button class="back screen-back" id="back">→ رجوع</button><h1>فهرس المواضيع الكتابية (${ALL.length} موضوعاً)</h1>
  <div class="card"><input id="topicQ" placeholder="ابحث بموضوع: صبر، غفران، رجاء...">
- <div id="topicBtns" style="margin-top:10px">${ALL.map(t=>`<button data-topic="${esc(t[0])}" class="${sel===t[0]?"on":""}">${esc(t[0])} (${t[1].length})</button>`).join("")}</div></div>${body}`;
+ <div id="topicBtns" style="margin-top:10px">${ALL.map(t=>`<button data-topic="${esc(t[0])}">${esc(t[0])} (${t[1].length})</button>`).join("")}</div></div>`;
  $("#back").onclick=()=>{state.view="study";render();};
  wireStudyLinks(app);wireSermonRef(app);
+ app.querySelectorAll("[data-topic]").forEach(b=>b.onclick=()=>{
+  state.topicListScroll=window.scrollY||0;
+  state.topic=b.dataset.topic;state.naveTopic=null;state.view="topics";render();
+ });
+ if(state.restoreTopicScroll!=null){
+  const y=state.restoreTopicScroll;state.restoreTopicScroll=null;
+  requestAnimationFrame(()=>window.scrollTo(0,y));
+  setTimeout(()=>window.scrollTo(0,y),60);
+ }
  $("#topicQ").oninput=e=>{const q=norm(e.target.value);
   app.querySelectorAll("[data-topic]").forEach(b=>b.style.display=!q||norm(b.dataset.topic).includes(q)?"":"none");};
 };

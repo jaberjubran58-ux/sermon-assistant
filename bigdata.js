@@ -146,44 +146,64 @@ function arabicTopics(){
  return [...seen.values()];
 }
 renderTopics=async function(app){
- await loadBooks();
- const ALL=arabicTopics(),sel=state.topic;
- let body="";
- if(sel&&state.naveTopic==null){
-  const t=ALL.find(x=>x[0]===sel);
-  if(t){body=`<div class="card"><h2>موضوع: ${esc(t[0])} (${t[1].length} شاهداً)</h2>`;
-   for(const [c,ch,v] of t[1]){const b=bookByCode(c);
-    body+=`<h3>${esc(b?shortName(b):c)} ${ch}: ${v}</h3><p class="verse">${esc(await refText(c,ch,v))}</p>
+ const sel=state.topic,naveSel=state.naveTopic;
+ if(sel||naveSel!=null){
+  // شاشة مستقلة تماماً: تُستبدل قائمة الفهرس فوراً قبل أي تحميل،
+  // فلا تظهر تفاصيل الموضوع أسفل القائمة ولا فوقها في أي لحظة.
+  app.innerHTML=`<button class="back screen-back" id="back">→ رجوع</button>
+  <h1>موضوع كتابي</h1><div id="topicBody"><p class="mut">جارٍ تحميل الموضوع…</p></div>`;
+  window.scrollTo(0,0);
+  const backBtn=$("#back");
+  if(backBtn)backBtn.onclick=()=>{state.topic=null;state.naveTopic=null;state.view="topics";
+   state.restoreTopicScroll=state.topicListScroll||0;render();};
+  const bodyEl=$("#topicBody");
+  const still=()=>bodyEl&&document.contains(bodyEl)&&state.view==="topics"&&
+   state.topic===sel&&state.naveTopic===naveSel;
+  try{
+   await loadBooks();
+   let body="";
+   if(naveSel!=null){
+    await loadNaveTopics();
+    if(_naveTopics[naveSel])body=await naveTopicBodyHtml(_naveTopics[naveSel]);
+   }else{
+    const t=arabicTopics().find(x=>x[0]===sel);
+    if(t){body=`<div class="card"><h2>موضوع: ${esc(t[0])} (${t[1].length} شاهداً)</h2>`;
+     for(const [c,ch,v] of t[1]){const b=bookByCode(c);
+      body+=`<h3>${esc(b?shortName(b):c)} ${ch}: ${v}</h3><p class="verse">${esc(await refText(c,ch,v))}</p>
     <button data-passage="${c}|${ch}|${v}|${v}">ادرس هذا الشاهد</button>
     <button data-sermonref2="${c}|${ch}|${v}|${v}">جهّز عظة من الشاهد</button>`;}
-   body+="</div>";}
- }
- const topicDetail=!!body||state.naveTopic!=null;
- if(topicDetail){
-  app.innerHTML=`<button class="back" id="back">→ رجوع</button>
-  <h1>موضوع كتابي</h1><div id="topicBody">${body||'<p class="mut">جارٍ تحميل الموضوع…</p>'}</div>`;
-  $("#back").onclick=()=>{state.topic=null;state.naveTopic=null;state.view="topics";render();};
-  wireStudyLinks(app);
-  if(state.naveTopic!=null)loadNaveTopics().then(async()=>{
-   const bodyEl=$("#topicBody");
-   if(bodyEl&&_naveTopics[state.naveTopic]){
-    bodyEl.innerHTML=await naveTopicBodyHtml(_naveTopics[state.naveTopic]);
-    wireStudyLinks(bodyEl);
+     body+="</div>";}
    }
-  }).catch(()=>{const bodyEl=$("#topicBody");
-   if(bodyEl)bodyEl.innerHTML='<p class="mut">تعذّر تحميل فهرس Nave؛ تحقق من الإنترنت أو حمّل البيانات دون إنترنت من قسم التحميل.</p>';});
+   if(!still())return;
+   bodyEl.innerHTML=body||'<div class="card"><p>لم يُعثر على هذا الموضوع في الفهرس.</p></div>';
+   wireStudyLinks(bodyEl);
+  }catch(e){
+   if(still())bodyEl.innerHTML='<p class="mut">تعذّر تحميل الموضوع؛ تحقق من الإنترنت أو حمّل البيانات دون إنترنت من قسم التحميل.</p>';
+  }
   return;
  }
- app.innerHTML=`<button class="back" id="back">→ رجوع</button>
+ await loadBooks();
+ const ALL=arabicTopics();
+ app.innerHTML=`<button class="back screen-back" id="back">→ رجوع</button>
  <h1>فهرس المواضيع الكتابية</h1>
  <p class="mut">مواضيع عربية مختارة بشواهد جاهزة في المقدمة، وفهرس Nave الموضوعي الكامل: ${BIG_COUNTS.topics.toLocaleString("ar")} موضوعاً و${BIG_COUNTS.topicRefs.toLocaleString("ar")} شاهداً (أسماء المواضيع بالإنجليزية كما في المصدر، والشواهد بنص فاندايك).</p>
  <div class="card"><input id="topicQ" value="${esc(state.topicQuery||"")}" placeholder="ابحث بموضوع عربي أو إنجليزي: صبر، غفران، CONFESSION, LOVE...">
- <div id="topicBtns" style="margin-top:10px">${ALL.map(t=>`<button data-topic="${esc(t[0])}" class="${sel===t[0]&&state.naveTopic==null?"on":""}">${esc(t[0])} (${t[1].length})</button>`).join("")}</div>
+ <div id="topicBtns" style="margin-top:10px">${ALL.map(t=>`<button data-topic="${esc(t[0])}">${esc(t[0])} (${t[1].length})</button>`).join("")}</div>
  <div id="naveOut" style="margin-top:10px"><p class="mut">جارٍ تحميل فهرس Nave…</p></div></div>`;
  $("#back").onclick=()=>{state.view="study";render();};
  wireStudyLinks(app);
+ app.querySelectorAll("[data-topic]").forEach(b=>b.onclick=()=>{
+  state.topicListScroll=window.scrollY||0;
+  state.topic=b.dataset.topic;state.naveTopic=null;state.view="topics";render();
+ });
+ if(state.restoreTopicScroll!=null){
+  const y=state.restoreTopicScroll;state.restoreTopicScroll=null;
+  requestAnimationFrame(()=>window.scrollTo(0,y));
+  setTimeout(()=>window.scrollTo(0,y),60);
+ }
  const naveOut=$("#naveOut");
  const renderNaveList=(q)=>{
+  if(!document.contains(naveOut))return;
   if(!_naveTopics){naveOut.innerHTML='<p class="mut">جارٍ تحميل فهرس Nave…</p>';return;}
   const qq=(q||"").trim().toLowerCase();
   let matches;
@@ -193,12 +213,16 @@ renderTopics=async function(app){
    (matches.length?matches.map(([t,i])=>`<button data-nave="${i}" dir="ltr">${esc(t[0])} (${t[1].length})</button>`).join("")
     :'<p class="mut">لا موضوع إنجليزي بهذا الاسم؛ جرّب كلمة أخرى مثل LOVE أو FAITH.</p>');
   naveOut.querySelectorAll("[data-nave]").forEach(b=>b.onclick=()=>{
-   state.naveTopic=+b.dataset.nave;state.topic=null;state.view="topics";render();window.scrollTo(0,0);
+   state.topicListScroll=window.scrollY||0;
+   state.naveTopic=+b.dataset.nave;state.topic=null;state.view="topics";render();
   });
  };
- loadNaveTopics().then(()=>{renderNaveList($("#topicQ").value);
+ loadNaveTopics().then(()=>{
+  const qEl=$("#topicQ");if(!qEl||!document.contains(naveOut))return;
+  renderNaveList(qEl.value);
   const q0=norm(state.topicQuery||"");
-  if(q0)app.querySelectorAll("[data-topic]").forEach(b=>b.style.display=norm(b.dataset.topic).includes(q0)?"":"none");}).catch(()=>{naveOut.innerHTML='<p class="mut">تعذّر تحميل فهرس Nave؛ تحقق من الإنترنت أو حمّل البيانات دون إنترنت من قسم التحميل.</p>';});
+  if(q0)app.querySelectorAll("[data-topic]").forEach(b=>b.style.display=norm(b.dataset.topic).includes(q0)?"":"none");
+ }).catch(()=>{if(document.contains(naveOut))naveOut.innerHTML='<p class="mut">تعذّر تحميل فهرس Nave؛ تحقق من الإنترنت أو حمّل البيانات دون إنترنت من قسم التحميل.</p>';});
  $("#topicQ").oninput=e=>{
   state.topicQuery=e.target.value;
   const q=norm(e.target.value);

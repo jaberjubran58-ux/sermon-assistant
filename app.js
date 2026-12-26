@@ -479,7 +479,7 @@ async function doSearch(raw){
 function wireStudyLinks(root){
  root.querySelectorAll("[data-book]").forEach(b=>b.onclick=()=>{state.bookStudy=b.dataset.book;state.view="bookStudy";render();window.scrollTo(0,0);});
  root.querySelectorAll("[data-passage]").forEach(b=>b.onclick=()=>{const[a,c,f,t]=b.dataset.passage.split("|");state.passage={code:a,ch:+c,from:+f,to:+t};state.view="passageStudy";render();window.scrollTo(0,0);});
- root.querySelectorAll("[data-topic]").forEach(b=>b.onclick=()=>{state.topic=b.dataset.topic;state.naveTopic=null;state.view="topics";render();window.scrollTo(0,0);});
+ root.querySelectorAll("[data-topic]").forEach(b=>b.onclick=()=>{state.topicListScroll=window.scrollY||0;state.topic=b.dataset.topic;state.naveTopic=null;state.view="topics";render();});
  root.querySelectorAll("[data-file]").forEach(b=>b.onclick=()=>{state.fileId=b.dataset.file;state.tab="structure";state.view="file";render();window.scrollTo(0,0);});
  root.querySelectorAll("[data-lex]").forEach(b=>b.onclick=()=>{state.view="lexicon";render().then(()=>{const i=$("#lexSearchQ");if(i){i.value=b.dataset.lex;$("#lexSearchGo").click();}});window.scrollTo(0,0);});
  root.querySelectorAll("[data-go2]").forEach(b=>b.onclick=()=>{state.view=b.dataset.go2;render();window.scrollTo(0,0);});
@@ -609,20 +609,44 @@ async function renderPassageStudy(app){
   files.unshift(f);saveFiles();state.fileId=f.id;state.tab="structure";state.view="file";render();window.scrollTo(0,0);};
 }
 async function renderTopics(app){
- await loadBooks();
  const sel=state.topic;
- let body="";
- const ALL_TOPICS=TOPICS.concat((typeof TOPICS_EXTRA!=="undefined"?TOPICS_EXTRA:[]).filter(t=>!TOPICS.some(x=>x[0]===t[0])));
- if(sel){const t=ALL_TOPICS.find(x=>x[0]===sel);
+ if(sel){
+  // شاشة مستقلة: لا قائمة فهرس فوق التفاصيل ولا تحتها
+  app.innerHTML=`<button class="back screen-back" id="back">→ رجوع</button>
+  <h1>موضوع كتابي</h1><div id="topicBody"><p class="mut">جارٍ تحميل الموضوع…</p></div>`;
+  window.scrollTo(0,0);
+  $("#back").onclick=()=>{state.topic=null;state.naveTopic=null;state.view="topics";
+   state.restoreTopicScroll=state.topicListScroll||0;render();};
+  const bodyEl=$("#topicBody");
+  await loadBooks();
+  const ALL_TOPICS=TOPICS.concat((typeof TOPICS_EXTRA!=="undefined"?TOPICS_EXTRA:[]).filter(t=>!TOPICS.some(x=>x[0]===t[0])));
+  const t=ALL_TOPICS.find(x=>x[0]===sel);
+  let body="";
   if(t){body=`<div class="card"><h2>موضوع: ${esc(t[0])}</h2>`;
    for(const [c,ch,v] of t[1]){const b=bookByCode(c);
     body+=`<h3>${esc(b?shortName(b):c)} ${ch}: ${v}</h3><p class="verse">${esc(await refText(c,ch,v))}</p>
     <button data-passage="${c}|${ch}|${v}|${v}">ادرس هذا الشاهد</button>`;}
-   body+="</div>";}}
- app.innerHTML=`<button class="back" id="back">→ رجوع</button><h1>فهرس المواضيع الكتابية</h1>
- <div class="card">${ALL_TOPICS.map(t=>`<button data-topic="${esc(t[0])}" class="${sel===t[0]?"on":""}">${esc(t[0])}</button>`).join("")}</div>${body}`;
+   body+="</div>";}
+  if(!document.contains(bodyEl)||state.topic!==sel)return;
+  bodyEl.innerHTML=body||'<div class="card"><p>لم يُعثر على هذا الموضوع في الفهرس.</p></div>';
+  wireStudyLinks(bodyEl);
+  return;
+ }
+ await loadBooks();
+ const ALL_TOPICS=TOPICS.concat((typeof TOPICS_EXTRA!=="undefined"?TOPICS_EXTRA:[]).filter(t=>!TOPICS.some(x=>x[0]===t[0])));
+ app.innerHTML=`<button class="back screen-back" id="back">→ رجوع</button><h1>فهرس المواضيع الكتابية</h1>
+ <div class="card">${ALL_TOPICS.map(t=>`<button data-topic="${esc(t[0])}">${esc(t[0])}</button>`).join("")}</div>`;
  $("#back").onclick=()=>{state.view="study";render();};
  wireStudyLinks(app);
+ app.querySelectorAll("[data-topic]").forEach(b=>b.onclick=()=>{
+  state.topicListScroll=window.scrollY||0;
+  state.topic=b.dataset.topic;state.naveTopic=null;state.view="topics";render();
+ });
+ if(state.restoreTopicScroll!=null){
+  const y=state.restoreTopicScroll;state.restoreTopicScroll=null;
+  requestAnimationFrame(()=>window.scrollTo(0,y));
+  setTimeout(()=>window.scrollTo(0,y),60);
+ }
 }
 async function renderTimeline(app){
  app.innerHTML=`<button class="back" id="back">→ رجوع</button><h1>الخط الزمني العام</h1>

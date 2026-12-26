@@ -21,7 +21,9 @@ function relevantState(){
   topic:state.topic||null,naveTopic:state.naveTopic==null?null:state.naveTopic,
   chronoDay:state.chronoDay||null,cmpTab:state.cmpTab||null,
   compareSel:state.compareSel||null,chapterSel:state.chapterSel||null,
-  searchQuery:state.searchQuery||"",topicQuery:state.topicQuery||""};
+  searchQuery:state.searchQuery||"",topicQuery:state.topicQuery||"",
+  topicListScroll:state.topicListScroll||0,
+  restoreTopicScroll:state.restoreTopicScroll==null?null:state.restoreTopicScroll};
 }
 function stateKey(s){return "state:"+JSON.stringify(s||relevantState());}
 function isRootState(s){return (s.view==="home"||s.view==="study")&&!s.topic&&s.naveTopic==null;}
