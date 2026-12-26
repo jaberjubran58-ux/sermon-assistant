@@ -1,0 +1,26 @@
+{
+ "source": "eBible.org eng-kjv2006 (KJV, standardized text of 1769, protocanon only), courtesy of CrossWire Bible Society and eBible.org",
+ "sourceUrl": "https://ebible.org/details.php?id=eng-kjv2006",
+ "downloadUrl": "https://ebible.org/Scriptures/eng-kjv2006_vpl.zip",
+ "crossCheck": "Project Gutenberg eBook #10 https://www.gutenberg.org/ebooks/10 (Public domain in the USA)",
+ "license": "Public Domain (as declared on the eBible.org details page; the page notes UK Crown letters patent restricting printing in the UK only)",
+ "generated": "2026-12-26",
+ "books": 66,
+ "chapters": 1189,
+ "verses": 31102,
+ "numberingDiffsVsVanDyck": [
+  {
+   "code": "1TI",
+   "chapter": 6,
+   "vandykVerses": 22,
+   "kjvVerses": 21
+  },
+  {
+   "code": "3JN",
+   "chapter": 1,
+   "vandykVerses": 15,
+   "kjvVerses": 14
+  }
+ ],
+ "psalmTitles": "Psalm numbering identical to Van Dyck; KJV merges the psalm title into verse 1, the local Van Dyck verse text omits the title."
+}
