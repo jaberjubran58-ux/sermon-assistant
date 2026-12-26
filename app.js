@@ -1,3 +1,4 @@
+/* © 2026 مساعد بناء العظات — Gado · S.R.S · فكرة Samuel Samaan. المحتوى الأصلي محمي ولا يجوز نسخه أو إعادة نشره دون إذن؛ المصادر الحرة بتراخيصها (LICENSE.txt). */
 // مساعد بناء العظات — تطبيق مستقل، البيانات على الهاتف
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -839,7 +840,7 @@ async function fullFileText(f){
 }
 
 // ---------- التحميل دون إنترنت: جزئي دون صور / كامل مع الصور ----------
-const OFFLINE_VERSION=10, OFFLINE_DATA_CACHE="sermon-offline-data", OFFLINE_IMG_CACHE="sermon-offline-images";
+const OFFLINE_VERSION=11, OFFLINE_DATA_CACHE="sermon-offline-data", OFFLINE_IMG_CACHE="sermon-offline-images";
 const OFFLINE_PARTIAL_MB="نحو 35.5 ميغابايت على الهاتف (نحو 10 ميغابايت تحميلاً مضغوطاً) — يشمل الشواهد والمواضيع وقاموس سترونج والنص الأصلي كلمة بكلمة مع الصرف وKJV وخرائط الإصحاحات والقراءة الزمنية";
 const OFFLINE_FULL_MB="نحو 40.5 ميغابايت على الهاتف (البيانات كلها + 54 صورة أثرية بنحو 5 ميغابايت؛ صور الإصحاحات من كومنز تُحفظ عند عرضها أول مرة)";
 function offlineCardHtml(){
@@ -862,7 +863,7 @@ function offlineCardHtml(){
  </div></div>`;
 }
 function offlineCoreFiles(){
- const base=["./","index.html","app.js","data.js","study.js","lexicon.js","extra.js","commentaries.js","topics2.js","bank.js","v8.js","manifest.webmanifest","icon-192.png","icon-512.png","bible/books.json"];
+ const base=["./","index.html","guard.js","LICENSE.txt","logo.png","app.js","data.js","study.js","lexicon.js","extra.js","commentaries.js","topics2.js","bank.js","v8.js","manifest.webmanifest","icon-192.png","icon-512.png","bible/books.json"];
  return base.concat((books||[]).map(b=>"bible/"+b.code+".json"));
 }
 function offlineImageUrls(){

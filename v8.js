@@ -1,3 +1,4 @@
+/* © 2026 مساعد بناء العظات — Gado · S.R.S · فكرة Samuel Samaan. المحتوى الأصلي محمي ولا يجوز نسخه أو إعادة نشره دون إذن؛ المصادر الحرة بتراخيصها (LICENSE.txt). */
 // تحديث v8: تحرير كامل، اقتراحات مسجوعة، Word/PDF، تثبيت، بحث سريع، تفاسير بروابط،
 // نطق، خرائط وخط زمني تفاعليان، موضوعات، تسجيل صوتي، وضع منبر، خطة سنوية،
 // بنك مقدمات وأمثلة، فحص ترابط، مشاركة، بحث صوتي بالشاهد، نسخ احتياطي.
@@ -229,7 +230,7 @@ ${ill.length?`<h2>أمثلة تقرّب النص</h2>${ill.map(([k,v])=>`<p><b>$
 ${refsHtml?`<h2>شواهد مرتبطة</h2>${refsHtml}`:""}
 ${words.length?`<h2>كلمات من اللغات الأصلية</h2>${words.slice(0,21).map(x=>`<p><b>${esc(x.form)}</b> (${esc(x.tr||"")} — ${esc(x.lang||"")}، سترونج ${esc(x.strong||"")}): ${esc(x.meaning||"")}${x.use?" — "+esc(x.use):""}</p>`).join("")}`:""}
 ${opts.includeNotes&&f.notes?`<h2>ملاحظاتي</h2><p>${esc(f.notes)}</p>`:""}
-<p class="gado-foot"><b>Gado</b> · مساعد بناء العظات · فكرة Samuel Samaan</p>
+<p class="gado-foot"><b>Gado</b> · S.R.S · مساعد بناء العظات · فكرة Samuel Samaan</p>
 </body></html>`;
 }
 function downloadBlob(blob,name){const a=document.createElement("a");
@@ -270,7 +271,7 @@ ${d.refrain?`<p class="gold">اللازمة: ${esc(d.refrain)}</p>`:""}
 <tr><td>مقدمة وقراءة النص</td><td>6</td></tr>
 ${e.axes.map((a,i)=>`<tr><td>المحور ${i+1}: ${esc(a.title)}</td><td>${per}</td></tr>`).join("")}
 <tr><td>خاتمة ودعوة وصلاة</td><td>6</td></tr></table>
-<p class="gado-foot"><b>Gado</b> · مساعد بناء العظات · فكرة Samuel Samaan</p>
+<p class="gado-foot"><b>Gado</b> · S.R.S · مساعد بناء العظات · فكرة Samuel Samaan</p>
 </body></html>`;}
 function printCard(f){const win=window.open("","_blank");
  if(!win){toast("اسمح بالنوافذ المنبثقة للطباعة");return;}
@@ -282,14 +283,14 @@ function sharePayload(f,includeNotes){
  const c=JSON.parse(JSON.stringify(f));
  if(!includeNotes){delete c.notes;}
  delete c.suggSeed;delete c.lastSugg;
- return {app:"sermon-assistant",version:9,watermark:"Gado",idea:"فكرة Samuel Samaan",files:[c]};}
+ return {app:"sermon-assistant",version:9,watermark:"Gado",logo:"S.R.S",idea:"فكرة Samuel Samaan",files:[c]};}
 async function shareSermonFile(f,includeNotes){
  const payload=JSON.stringify(sharePayload(f,includeNotes),null,1);
  const name="عظة-"+editedOf(f).title.replace(/[\\/:*?"<>|«»]/g,"").trim()+".json";
  const file=new File([payload],name,{type:"application/json"});
  if(navigator.canShare&&navigator.canShare({files:[file]})){
   await navigator.share({files:[file],title:editedOf(f).title,
-   text:"ملف عظة من مساعد بناء العظات — Gado · فكرة Samuel Samaan"+(includeNotes?"":" (دون ملاحظات خاصة)")});
+   text:"ملف عظة من مساعد بناء العظات — Gado · S.R.S · فكرة Samuel Samaan"+(includeNotes?"":" (دون ملاحظات خاصة)")});
  }else{downloadBlob(new Blob([payload],{type:"application/json"}),name);
   toast("نُزّل ملف المشاركة"+(includeNotes?"":" دون ملاحظاتك الخاصة")+" — أرسله لمن تشاء، ويستورده من التطبيق بدمج لا يحذف ملفاته");}}
 
@@ -946,7 +947,7 @@ renderFile=async function(app){
  const pb=$("#pulpitBtn");if(pb)pb.onclick=()=>openPulpit(f);
  const sf=$("#shareFile");if(sf)sf.onclick=()=>shareSermonFile(f,$("#shareNotes").checked);
  const st=$("#shareText");if(st)st.onclick=async()=>{
-  const text=structureText(f)+( $("#shareNotes").checked&&f.notes?"\n\nملاحظاتي:\n"+f.notes:"");
+  const text=structureText(f)+( $("#shareNotes").checked&&f.notes?"\n\nملاحظاتي:\n"+f.notes:"")+"\n\n— مساعد بناء العظات · Gado · S.R.S · فكرة Samuel Samaan";
   if(navigator.share)await navigator.share({title:editedOf(f).title,text});
   else{await navigator.clipboard.writeText(text);toast("نُسخ نص العظة للمشاركة"+($("#shareNotes").checked?"":" دون ملاحظاتك"));}};
  const rb=$("#recBtn");if(rb){rb.onclick=()=>toggleRecord(f);refreshRecList(f);}
