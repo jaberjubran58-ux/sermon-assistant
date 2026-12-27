@@ -1,9 +1,8 @@
 /* © 2026 مساعد بناء العظات — Gado · S.R.S · فكرة Samuel Samaan.
-   تحديث 14 تراكمي يشمل تحديث 13، ويضيف صوت القرى وحجر الزاوية
-   وحماية عظات الخادم وبحثًا شاملًا أرقى. العناوين بالفصحى والآيات حرفيًا من فاندايك. */
+   تحديث 16 تراكمي يشمل تحديث 15، ويضيف قسمًا كبيرًا للشبهات والدفاعيات وأسئلة العقيدة المسيحية ومصادرها. العناوين بالفصحى والآيات حرفيًا من فاندايك. */
 (function(){
 "use strict";
-const VERSION="14";
+const VERSION="16";
 const DIALECT_KEY="sermon-dialect-v1";
 const MY_BANK_KEY="sermon-my-bank";
 const escF=s=>String(s??"").replace(/[&<>\"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -1676,7 +1675,7 @@ async function cornerstoneScreen(file){
 const BACKUP_LAST_KEY="sermon-last-backup";
 const BACKUP_KEYS={files:"sermon-assistant-v1",deleted:"sermon-deleted-v1",
  fullSermons:"sermon-full-sermons-v1",draft:"sermon-full-sermon-draft-v1",
- myBank:"sermon-my-bank",dialect:"sermon-dialect-v1",annualPlan:"sermon-annual-plan"};
+ myBank:"sermon-my-bank",myStories:"sermon-my-stories",myApologetics:"sermon-my-apologetics",dialect:"sermon-dialect-v1",annualPlan:"sermon-annual-plan"};
 function storageAlert(message){
  const text=message||"تعذّر الحفظ المحلي على هذا الجهاز؛ قد تكون المساحة ممتلئة. نزّل نسخة احتياطية كاملة الآن وحرّر مساحة، ثم أعد المحاولة. لم يُحذف شيء تلقائيًا.";
  try{toastF("⚠️ "+text);}catch(e){}
@@ -1708,6 +1707,8 @@ function currentBackupState(){
   fullSermons:readLocalJson(BACKUP_KEYS.fullSermons,[]),
   draft:readLocalJson(BACKUP_KEYS.draft,null),
   myBank:readLocalJson(BACKUP_KEYS.myBank,[]),
+  myStories:readLocalJson(BACKUP_KEYS.myStories,[]),
+  myApologetics:readLocalJson(BACKUP_KEYS.myApologetics,[]),
   dialect:readLocalJson(BACKUP_KEYS.dialect,[]),
   annualPlan:readLocalJson(BACKUP_KEYS.annualPlan,null)};
 }
@@ -1721,6 +1722,8 @@ function buildBackupData(state,now){
   fullSermons:Array.isArray(state.fullSermons)?state.fullSermons:[],
   draft:state.draft||null,
   myBank:Array.isArray(state.myBank)?state.myBank:[],
+  myStories:Array.isArray(state.myStories)?state.myStories:[],
+  myApologetics:Array.isArray(state.myApologetics)?state.myApologetics:[],
   dialect:Array.isArray(state.dialect)?state.dialect:[],
   annualPlan:state.annualPlan||null};
 }
@@ -1745,12 +1748,14 @@ function mergeBackupData(current,incoming){
  const mf=mergeById(keptFiles,incFiles,deletedSet);
  const mFull=mergeById(current.fullSermons||[],incoming.fullSermons||[],null);
  const mBank=mergeById(current.myBank||[],incoming.myBank||[],null);
+ const mStories=mergeById(current.myStories||[],incoming.myStories||[],null);
+ const mApo=mergeById(current.myApologetics||[],incoming.myApologetics||[],null);
  const mDialect=mergeById(current.dialect||[],incoming.dialect||[],null);
  return {state:{files:mf.items,deleted,fullSermons:mFull.items,
-   draft:current.draft||incoming.draft||null,myBank:mBank.items,
+   draft:current.draft||incoming.draft||null,myBank:mBank.items,myStories:mStories.items,myApologetics:mApo.items,
    dialect:mDialect.items,annualPlan:current.annualPlan||incoming.annualPlan||null},
   report:{filesAdded:mf.added,filesSkipped:mf.skipped,
-   fullAdded:mFull.added,bankAdded:mBank.added,dialectAdded:mDialect.added,
+   fullAdded:mFull.added,bankAdded:mBank.added,storiesAdded:mStories.added,apologeticsAdded:mApo.added,dialectAdded:mDialect.added,
    deletedKept:deleted.length}};
 }
 function backupReminderDue(lastBackupAt,now,fileCount){
@@ -1780,6 +1785,8 @@ function applyBackupImport(raw){
  ok=safeLocalSet(BACKUP_KEYS.fullSermons,JSON.stringify(st.fullSermons),"العظات الكاملة")&&ok;
  if(st.draft)ok=safeLocalSet(BACKUP_KEYS.draft,JSON.stringify(st.draft),"مسودة العظة")&&ok;
  ok=safeLocalSet(BACKUP_KEYS.myBank,JSON.stringify(st.myBank),"مواد البنك الخاصة")&&ok;
+ ok=safeLocalSet(BACKUP_KEYS.myStories,JSON.stringify(st.myStories||[]),"قصصك الخاصة")&&ok;
+ ok=safeLocalSet(BACKUP_KEYS.myApologetics,JSON.stringify(st.myApologetics||[]),"أسئلتك الدفاعية الخاصة")&&ok;
  ok=safeLocalSet(BACKUP_KEYS.dialect,JSON.stringify(st.dialect),"نسخ العامية")&&ok;
  if(st.annualPlan)ok=safeLocalSet(BACKUP_KEYS.annualPlan,JSON.stringify(st.annualPlan),"الخطة السنوية")&&ok;
  if(!ok)throw new Error("تم الدمج في الذاكرة لكن تعذّر حفظ بعضه محليًا؛ حرّر مساحة ثم أعد الاستيراد");
@@ -1792,7 +1799,7 @@ function backupScreen(){
  const html=card(`<span class="badge">Gado · S.R.S</span>
  <h2>حماية عظات الخادم</h2>
  <p class="mut">ملف واحد بتاريخ اليوم يضم ملفات العظات والعظات الكاملة والمسودة
- ومواد بنكك الخاصة ونسخ العامية والخطة السنوية. احفظه خارج الهاتف أيضًا.
+ ومواد بنكك وقصصك وأسئلتك الدفاعية الخاصة ونسخ العامية والخطة السنوية. احفظه خارج الهاتف أيضًا.
  الاستيراد يدمج فقط ولا يحذف ملفًا حاليًا، والمحذوف سابقًا لا يعود.</p>
  ${due?'<div class="warn"><b>تذكير لطيف:</b> لم تنزّل نسخة كاملة منذ أسبوع أو أكثر. نزّلها الآن قبل أن يضيع تعبك بضياع الهاتف أو مسح المتصفح.</div>'
  :`<p class="mut">آخر نسخة كاملة: ${last?new Date(last).toLocaleString("ar"):"لا نسخة بعد"}.</p>`}
@@ -1817,11 +1824,605 @@ function backupScreen(){
   input.onchange=async e=>{
    try{const raw=JSON.parse(await e.target.files[0].text());
     const r=applyBackupImport(raw);
-    msg.textContent=`تم الدمج الآمن: أُضيف ${r.filesAdded} ملف عظة و${r.fullAdded} عظة كاملة و${r.bankAdded} مادة خاصة، وتُرك ${r.filesSkipped} ملفًا موجودًا أو محذوفًا. لم يُحذف أي ملف حالي. حدّث الصفحة لرؤية الكل.`;
+    msg.textContent=`تم الدمج الآمن: أُضيف ${r.filesAdded} ملف عظة و${r.fullAdded} عظة كاملة و${r.bankAdded} مادة خاصة و${r.storiesAdded||0} قصة خاصة و${r.apologeticsAdded||0} سؤال دفاعي خاص، وتُرك ${r.filesSkipped} ملفًا موجودًا أو محذوفًا. لم يُحذف أي ملف حالي. حدّث الصفحة لرؤية الكل.`;
    }catch(err){msg.textContent="تعذّر الاستيراد: "+err.message;}
   };
  },"backup:"+Date.now());
 }
+
+
+
+/* ================= تحديث 15: قصص للعظة ================= */
+const MY_STORIES_KEY="sermon-my-stories";
+const STORY_PLACES={intro:"المقدمة",axis:"أحد المحاور",conclusion:"الخاتمة والدعوة"};
+const SERMON_STORIES=[
+ {id:"s1",kind:"كتابية",title:"الابن الضال وقلب الآب",topic:"توبة وغفران",place:"conclusion",story:"طلب الابن الأصغر نصيبه وابتعد وبدّد ماله، ثم رجع نادمًا يعترف بخطيته. لم ينتظره أبوه عند الباب بعتاب، بل رآه من بعيد وركض إليه واحتضنه وأعاد إليه مكانته، بينما وقف الابن الأكبر خارج فرح البيت.",use:"خاتمة ودعوة للرجوع، أو محور عن قلب الآب والغفران.",code:"LUK",ch:15,from:20,to:24,keywords:"ابن ضال اب توبة غفران رجوع"},
+ {id:"s2",kind:"كتابية",title:"السامري الصالح والقريب الحقيقي",topic:"محبة عملية",place:"axis",story:"سقط رجل بين لصوص وتركه كاهن ولاوي دون معونة، أما السامري فرحمه وضمّد جراحه وحمله واعتنى به ودفع عنه. علّم يسوع أن القريب ليس من نختاره، بل من نصير له قريبًا بالرحمة.",use:"محور عن المحبة العملية وكسر الحواجز.",code:"LUK",ch:10,from:33,to:37,keywords:"سامري قريب رحمة محبة جريح"},
+ {id:"s3",kind:"كتابية",title:"زكا على الشجرة",topic:"خلاص وتغيير",place:"intro",story:"صعد زكا، رئيس العشارين قصير القامة، إلى شجرة ليرى يسوع، فناداه يسوع باسمه ودخل بيته. تغيّر قلب زكا فأعطى الفقراء وردّ أضعافًا لمن ظلمهم، فصار الخلاص ثمرًا ظاهرًا في حياته.",use:"مقدمة عن بحث الإنسان عن يسوع، أو خاتمة عن ثمر التوبة.",code:"LUK",ch:19,from:5,to:10,keywords:"زكا شجرة خلاص توبة رد حقوق"},
+ {id:"s4",kind:"كتابية",title:"المرأة نازفة الدم ولمسة الإيمان",topic:"شفاء وإيمان",place:"axis",story:"عانت امرأة من نزف اثنتي عشرة سنة وأنفقت كل ما عندها دون شفاء، فتقدمت وسط الزحام ولمست ثوب يسوع بإيمان فشُفيت. لم يدعها يسوع تختفي في الزحام، بل دعاها ابنة وأعلن أن إيمانها خلّصها.",use:"محور عن الإيمان الشخصي وسط الزحام والألم الطويل.",code:"MRK",ch:5,from:27,to:34,keywords:"امراة نزف لمسة ايمان شفاء"},
+ {id:"s5",kind:"كتابية",title:"بطرس يمشي على الماء",topic:"خوف وثقة",place:"axis",story:"دعا يسوع بطرس أن يأتي إليه على الماء، فمشى بطرس ما دام ناظرًا إلى يسوع، وحين نظر إلى الريح خاف وبدأ يغرق وصرخ طالبًا النجدة. مدّ يسوع يده وأمسكه، فتعلم أن الثقة تنظر إلى الرب لا إلى العاصفة.",use:"محور عن الخوف والثقة في العواصف.",code:"MAT",ch:14,from:28,to:31,keywords:"بطرس ماء ريح خوف ثقة"},
+ {id:"s6",kind:"كتابية",title:"أرملة صرفة وكف الدقيق",topic:"عناية وثقة",place:"intro",story:"في المجاعة لم يبقَ عند أرملة صرفة إلا كف دقيق وقليل زيت، ومع ذلك أطاعت كلمة الله وأطعمت إيليا أولًا. لم ينفد الدقيق ولا نقص الزيت طوال أيام الجفاف، فصارت قصتها شهادة لعناية الله في الضيق.",use:"مقدمة عن عناية الله، أو محور عن الطاعة في القلة.",code:"1KI",ch:17,from:13,to:16,keywords:"ارملة صرفة دقيق زيت مجاعة عناية"},
+ {id:"s7",kind:"كتابية",title:"الفتية الثلاثة وأتون النار",topic:"ثبات وأمانة",place:"axis",story:"رفض شدرخ وميشخ وعبدنغو السجود لتمثال الملك، معلنين أن إلههم قادر أن ينجيهم، وإن لم يفعل فلن يعبدوا غيره. أُلقي بهم في الأتون فحفظهم الرب، فصارت أمانتهم شهادة أمام الملك.",use:"محور عن الثبات وإن لم ينجِّنا الله كما نتوقع.",code:"DAN",ch:3,from:17,to:18,keywords:"فتية اتون نار ثبات امانة دانيال"},
+ {id:"s8",kind:"كتابية",title:"يوسف يغفر لإخوته",topic:"غفران ومصالحة",place:"conclusion",story:"بعد سنين من البيع والسجن والرفعة، وقف إخوة يوسف أمامه خائفين من انتقامه، فطمأنهم وقال إنهم قصدوا شرًا أما الله فقصد خيرًا. لم ينكر يوسف الألم، لكنه اختار الغفران وحفظ الحياة بدل الانتقام.",use:"خاتمة عن الغفران وقصد الله في الألم.",code:"GEN",ch:50,from:19,to:21,keywords:"يوسف اخوة غفران مصالحة شر خير"},
+ {id:"s9",kind:"كتابية",title:"داود وجليات",topic:"شجاعة وإيمان",place:"intro",story:"وقف جليات يعيّر جيش إسرائيل أربعين يومًا، فتقدم داود الفتى لا بسيف ورمح بل باسم رب الجنود. لم تكن قوته في المقلاع، بل في ثقته أن المعركة للرب.",use:"مقدمة عن مواجهة المخاوف الكبيرة بإيمان.",code:"1SA",ch:17,from:45,to:47,keywords:"داود جليات شجاعة مقلاع معركة"},
+ {id:"s10",kind:"كتابية",title:"نعمان والأردن",topic:"تواضع وطاعة",place:"axis",story:"جاء نعمان القائد العظيم يطلب الشفاء من برصه، فغضب حين طُلب منه أن يغتسل سبع مرات في الأردن البسيط. حين تواضع وأطاع، عاد لحمه نقيًا كالطفل، فعرف أن نعمة الله تُنال بالتواضع لا بالمكانة.",use:"محور عن التواضع وطاعة كلمة الله البسيطة.",code:"2KI",ch:5,from:13,to:14,keywords:"نعمان اردن برص تواضع طاعة"},
+ {id:"s11",kind:"كتابية",title:"يونان والمدينة التائبة",topic:"رحمة ورسالة",place:"axis",story:"هرب يونان من دعوة الله إلى نينوى، فأعاده الرب من بطن الحوت إلى الرسالة. حين نادى بالدينونة تابت المدينة كلها، فتعلّم يونان أن رحمة الله أوسع من حدوده وضيقه.",use:"محور عن رحمة الله للأمم وطاعة الدعوة.",code:"JON",ch:3,from:5,to:10,keywords:"يونان نينوى توبة رحمة حوت"},
+ {id:"s12",kind:"كتابية",title:"راعوث ووفاء المحبة",topic:"وفاء وعائلة",place:"conclusion",story:"بعد موت زوجها، رفضت راعوث ترك حماتها نعمي ورجعت معها إلى بيت لحم فقيرة غريبة. وفاؤها الصامت قادها إلى فداء وعائلة جديدة، ودخل اسمها في سلسلة نسب المسيح.",use:"خاتمة عن الوفاء، أو محور عن عناية الله بالغرباء.",code:"RUT",ch:1,from:16,to:17,keywords:"راعوث نعمي وفاء غريبة عائلة"},
+ {id:"s13",kind:"توضيحية",title:"مصباح عامل المنارة",topic:"أمانة وشهادة",place:"intro",story:"يُروى للتوضيح عن عامل منارة كان يصعد كل ليلة ليشعل المصباح، ولو لم يرَ سفينة واحدة. سأله ابنه: لمن تضيء؟ فقال: لمن لا أراهم. أمانة صغيرة ثابتة قد تنقذ حياة لا نعرفها.",use:"مقدمة عن الأمانة الصامتة والشهادة.",code:"MAT",ch:5,from:14,to:16,keywords:"منارة مصباح امانة نور شهادة"},
+ {id:"s14",kind:"توضيحية",title:"حقيبة المسافر الثقيلة",topic:"غفران وتحرر",place:"axis",story:"يُروى للتوضيح عن مسافر حمل حقيبة مليئة بحجارة كتب على كل حجر اسم من أساء إليه. كلما طال الطريق ثقلت الحقيبة عليه وحده، حتى وضعها عند النهر وترك الحجارة واحدًا واحدًا ومضى خفيفًا.",use:"محور عن الغفران وتحرير القلب من المرارة.",code:"EPH",ch:4,from:31,to:32,keywords:"حقيبة حجارة غفران مرارة تحرر"},
+ {id:"s15",kind:"توضيحية",title:"مفتاح البيت القديم",topic:"رجوع وبيت",place:"conclusion",story:"يُروى للتوضيح عن رجل احتفظ بمفتاح بيت أبيه سنين طويلة وهو بعيد، يظن أن الباب أُغلق نهائيًا. حين عاد أخيرًا، وجد أن أباه لم يغيّر القفل قط، بل كان ينتظر صوت المفتاح.",use:"خاتمة ودعوة للرجوع إلى الآب.",code:"LUK",ch:15,from:20,to:20,keywords:"مفتاح بيت اب رجوع باب"},
+ {id:"s16",kind:"توضيحية",title:"كوب الماء في السباق",topic:"خدمة وتشجيع",place:"axis",story:"يُروى للتوضيح عن عدّاء كاد ينسحب قبل خط النهاية، فمدّت طفلة على جانب الطريق كوب ماء وقالت: بقي القليل. لم تصنع الطفلة فوزه، لكن كوبها الصغير أعاده إلى السباق.",use:"محور عن التشجيع والخدمات الصغيرة.",code:"HEB",ch:12,from:1,to:2,keywords:"سباق ماء تشجيع خدمة صغيرة"},
+ {id:"s17",kind:"توضيحية",title:"رسالة لم تُرسل",topic:"مصالحة",place:"conclusion",story:"يُروى للتوضيح عن أخ كتب رسالة اعتذار لأخيه واحتفظ بها في الدرج سنوات خوفًا من الرفض. حين أرسلها أخيرًا، اكتشف أن أخاه كان ينتظر كلمة واحدة منذ زمن. المصالحة تبدأ غالبًا بخطوة أولى شجاعة.",use:"خاتمة عن المصالحة والمبادرة.",code:"MAT",ch:5,from:23,to:24,keywords:"رسالة اعتذار مصالحة اخوة"},
+ {id:"s18",kind:"توضيحية",title:"شجرة فناء المدرسة",topic:"نمو وصبر",place:"intro",story:"يُروى للتوضيح عن تلاميذ زرعوا شجرة صغيرة في فناء مدرستهم وتناوبوا على سقيها. كبروا وتخرجوا، وبقيت الشجرة تظلل أجيالًا بعدهم. ما يُزرع بأمانة اليوم يظلل من لا نعرفهم غدًا.",use:"مقدمة عن زرع الخير والصبر على الثمر.",code:"GAL",ch:6,from:9,to:9,keywords:"شجرة مدرسة نمو صبر ثمر"},
+ {id:"s19",kind:"توضيحية",title:"قارب الصياد والموج",topic:"سلام في العاصفة",place:"axis",story:"يُروى للتوضيح عن صياد عجوز قال لحفيده في الموج: لا تقاتل البحر كله، وجّه مقدمة القارب نحو الموجة القادمة وثق بمن يعرف الشاطئ. السلام ليس غياب الموج، بل يد ثابتة على الدفة.",use:"محور عن سلام المسيح في التجارب.",code:"JHN",ch:14,from:27,to:27,keywords:"قارب صياد موج سلام عاصفة"},
+ {id:"s20",kind:"توضيحية",title:"خيط الطائرة الورقية",topic:"حرية وطاعة",place:"axis",story:"يُروى للتوضيح عن طفل ظن أن خيط طائرته يقيّدها فقطعه، فهوت إلى الأرض. الخيط لم يكن سجنًا بل ما يحملها في وجه الريح. حدود الله لا تخنق الحياة، بل تحفظها لتحلّق.",use:"محور عن وصايا الله والحرية الحقيقية.",code:"JHN",ch:8,from:31,to:32,keywords:"طائرة خيط حرية طاعة حدود"},
+ {id:"s21",kind:"توضيحية",title:"المقعد الفارغ",topic:"ضيافة وكنيسة",place:"intro",story:"يُروى للتوضيح عن كنيسة صغيرة تركت دائمًا مقعدًا فارغًا قرب الباب، لا لأنه زائد، بل تذكيرًا أن مكانًا محفوظًا لمن لم يأتِ بعد. الكنيسة الحية تبقي مقعدًا للغريب قبل أن تعرف اسمه.",use:"مقدمة عن الضيافة ودعوة الآخرين.",code:"HEB",ch:13,from:1,to:2,keywords:"مقعد كنيسة ضيافة غريب باب"},
+ {id:"s22",kind:"توضيحية",title:"ساعة الجد المتوقفة",topic:"وقت وأولويات",place:"intro",story:"يُروى للتوضيح عن ساعة جدّ توقفت عند لحظة وداع، فاحتفظ بها الحفيد تذكارًا. قال له جده قبل رحيله: الساعة لا تصنع الوقت، لكنها تذكّرك أن تصنع به شيئًا يستحق. أيامنا أمانة لا تُسترد.",use:"مقدمة عن قيمة الوقت والأولويات.",code:"PSA",ch:90,from:12,to:12,keywords:"ساعة جد وقت اولويات ايام"},
+ {id:"s23",kind:"توضيحية",title:"جسر القرية الخشبي",topic:"مصالحة وعبور",place:"axis",story:"يُروى للتوضيح عن قريتين يفصلهما نهر، بنى أهلهما جسرًا خشبيًا لوحًا لوحًا من الضفتين حتى التقيا في الوسط. المصالحة لا يقوم بها طرف واحد؛ كل ضفة تمدّ لوحًا نحو الأخرى.",use:"محور عن المصالحة وبناء الجسور.",code:"2CO",ch:5,from:18,to:19,keywords:"جسر نهر مصالحة قرية عبور"},
+ {id:"s24",kind:"توضيحية",title:"بذرة في شق الصخر",topic:"رجاء وحياة",place:"conclusion",story:"يُروى للتوضيح عن بذرة سقطت في شق صخرة فظنها المارة ميتة، ثم جاء الربيع فخرج منها غصن أخضر يبحث عن النور. حيث يرى الناس نهاية، يرى الله بداية حياة.",use:"خاتمة عن الرجاء وقيامة الحياة من الضيق.",code:"JHN",ch:12,from:24,to:24,keywords:"بذرة صخر رجاء حياة ربيع"}];
+function myStoriesList(){try{return JSON.parse(localStorage.getItem(MY_STORIES_KEY)||"[]");}catch(e){return[];}}
+function allStories(){return SERMON_STORIES.concat(myStoriesList());}
+function storyFilter(items,f){
+ f=f||{};const q=normF(f.q||"");
+ return (items||allStories()).filter(x=>{
+  if(f.topic&&x.topic!==f.topic)return false;
+  if(f.kind&&x.kind!==f.kind)return false;
+  if(f.place&&x.place!==f.place)return false;
+  if(f.mineOnly&&!x.mine)return false;
+  if(q&&!q.split(" ").every(w=>normF([x.title,x.topic,x.kind,x.story,x.use,x.keywords,x.ref].join(" ")).includes(w)))return false;
+  return true;});
+}
+function storyInsertText(x,verseText,ref){
+ const head=x.kind==="كتابية"
+  ?`قصة كتابية — ${x.title} (${ref}): ${x.story}\nأما كلمة الله فتقول: «${verseText}» (${ref} — فاندايك حرفيًا).`
+  :`قصة توضيحية — ${x.title}: ${x.story}\nهذه قصة للتوضيح لا نص كتابي، ولا تُنسب وقائعها لأشخاص حقيقيين. أما كلمة الله فتقول: «${verseText}» (${ref} — فاندايك حرفيًا).`;
+ return head;
+}
+function insertStoryIntoFile(f,x,place,verseText,ref){
+ return insertBlockIntoFile(f,storyInsertText(x,verseText,ref),place,x.title);
+}
+function addMyStory(data){
+ const title=String(data.title||"").trim(),story=String(data.story||"").trim();
+ if(!title||!story)throw new Error("اكتب عنوان القصة ونصها");
+ const mine=myStoriesList();
+ if(mine.some(y=>normF(y.title)===normF(title)&&normF(y.story)===normF(story)))
+  throw new Error("هذه القصة محفوظة عندك من قبل");
+ const item={id:"ms"+Date.now(),mine:true,kind:data.kind==="كتابية"?"كتابية":"توضيحية",
+  title,topic:String(data.topic||"عام").trim()||"عام",story,
+  place:STORY_PLACES[data.place]?data.place:"axis",
+  use:String(data.use||"").trim(),ref:String(data.ref||"").trim(),
+  code:String(data.code||"").trim().toUpperCase(),ch:+data.ch||0,
+  from:+data.from||0,to:+data.to||+data.from||0,
+  keywords:String(data.keywords||"").trim(),source:String(data.source||"").trim()};
+ mine.unshift(item);
+ if(!safeLocalSet(MY_STORIES_KEY,JSON.stringify(mine),"قصصك الخاصة"))
+  throw new Error("تعذّر حفظ القصة محليًا؛ حرّر مساحة ثم أعد المحاولة");
+ return item;
+}
+function deleteMyStory(id){
+ const mine=myStoriesList().filter(x=>x.id!==id);
+ if(!safeLocalSet(MY_STORIES_KEY,JSON.stringify(mine),"قصصك الخاصة"))
+  throw new Error("تعذّر الحذف محليًا");
+ return mine.length;
+}
+function exportMyStories(){
+ const data={app:"sermon-assistant",kind:"my-stories",version:VERSION,
+  watermark:"Gado · S.R.S",items:myStoriesList()};
+ const a=document.createElement("a");
+ a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,1)],{type:"application/json"}));
+ a.download="قصصي-للعظة.json";document.body.appendChild(a);a.click();
+ setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},3000);
+ return data.items.length;
+}
+function importMyStoriesData(raw){
+ const inc=Array.isArray(raw)?raw:(raw&&Array.isArray(raw.items)?raw.items:null);
+ if(!inc)throw new Error("ملف غير صالح");
+ const mine=myStoriesList();let added=0,skipped=0;
+ for(const x of inc){
+  if(!x||!x.title||!x.story){skipped++;continue;}
+  const id=x.id||("ms"+Date.now()+"-"+added);
+  if(mine.some(y=>y.id===id||(normF(y.title)===normF(x.title)&&normF(y.story)===normF(x.story)))){skipped++;continue;}
+  mine.unshift({id,mine:true,kind:x.kind==="كتابية"?"كتابية":"توضيحية",
+   title:String(x.title),topic:String(x.topic||"عام"),story:String(x.story),
+   place:STORY_PLACES[x.place]?x.place:"axis",use:String(x.use||""),
+   ref:String(x.ref||""),code:String(x.code||"").toUpperCase(),ch:+x.ch||0,
+   from:+x.from||0,to:+x.to||+x.from||0,keywords:String(x.keywords||""),
+   source:String(x.source||"")});
+  added++;}
+ if(!safeLocalSet(MY_STORIES_KEY,JSON.stringify(mine),"قصصك الخاصة"))
+  throw new Error("تعذّر حفظ القصص المستوردة محليًا");
+ return {added,skipped};
+}
+async function storyVerse(x){
+ if(x.code&&x.ch&&x.from){
+  await loadBooks();
+  const b=bookByCode(x.code),name=b?shortName(b):x.code;
+  const ref=`${name} ${x.ch}: ${verseRange(x.from,x.to||x.from)}`;
+  const vs=await versesOf(x.code,x.ch,x.from,x.to||x.from);
+  return {ref,verseText:vs.join(" ")};
+ }
+ return {ref:x.ref||"بلا شاهد محدد",verseText:""};
+}
+async function storyDetailScreen(x,file){
+ const {ref,verseText}=await storyVerse(x);
+ const allFiles=typeof files!=="undefined"?files:[];
+ const html=card(`<span class="badge">${x.mine?"⭐ قصتي · ":""}قصة ${E(x.kind)}${x.kind==="توضيحية"?" — ليست نصًا كتابيًا":" — تُروى بأمانة مع شاهدها"}</span>
+ <h2>${E(x.title)}</h2>
+ <p><b>الموضوع:</b> ${E(x.topic)} · <b>الموضع المقترح:</b> ${E(STORY_PLACES[x.place]||"أحد المحاور")}</p>
+ <p>${E(x.story)}</p>
+ ${x.use?`<p><b>استخدامها في سياق العظة:</b> ${E(x.use)}</p>`:""}
+ ${x.source?`<p class="mut"><b>المصدر:</b> ${E(x.source)}</p>`:""}
+ ${verseText?`<h3>النص الكتابي المناسب</h3>
+ <p class="verse">«${E(verseText)}»</p>
+ <p class="mut">(${E(ref)}) — الآية حرفيًا من ترجمة فاندايك العربية؛ القصة ${x.kind==="كتابية"?"ملخص أمين لروايتها الكتابية":"توضيحية لا نص كتابي ولا تُنسب وقائعها لأشخاص حقيقيين دون مصدر"}.</p>`
+ :`<p class="mut">الشاهد المرتبط: ${E(ref)} — أضف رمز السفر والإصحاح والآية عند تحرير قصتك لعرض الآية حرفيًا من فاندايك.</p>`}
+ <button id="stCopy">نسخ القصة مع الآية</button>
+ <h3>إدراجها بمكانها في العظة</h3>
+ ${file?`<p>ملف العظة: <b>${E(fileTitle(file))}</b> — ${E(file.bookName)} ${file.chapter}: ${verseRange(file.from,file.to)}</p>`
+ :`<label>اختر ملف عظة محفوظًا</label><select id="stFile">
+   ${allFiles.map((f,i)=>`<option value="${i}">${E(f.bookName)} ${f.chapter}: ${verseRange(f.from,f.to)} — ${E(fileTitle(f))}</option>`).join("")}
+   </select>`}
+ <label>مكان الإدراج</label>
+ <select id="stPlace"><option value="intro">المقدمة</option>
+ <option value="axis0">المحور الأول</option><option value="axis1">المحور الثاني</option>
+ <option value="axis2">المحور الثالث</option><option value="conclusion">الخاتمة والدعوة</option></select>
+ <button class="primary" id="stInsert">أدرج القصة في العظة</button>
+ ${x.mine?'<button id="stDelete">🗑️ حذف قصتي هذه</button>':""}
+ <p id="stMsg" class="mut" aria-live="polite"></p>`);
+ return openScr("قصص للعظة",html,root=>{
+  const msg=root.querySelector("#stMsg");
+  const placeSel=root.querySelector("#stPlace");
+  placeSel.value=x.place==="conclusion"?"conclusion":(x.place==="intro"?"intro":"axis0");
+  root.querySelector("#stCopy").onclick=async()=>{
+   const text=storyInsertText(x,verseText,ref);
+   try{await navigator.clipboard.writeText(text);msg.textContent="نُسخت القصة مع الآية والتمييز الصريح.";}
+   catch(e){msg.textContent=text;}};
+  root.querySelector("#stInsert").onclick=()=>{
+   const target=file||allFiles[+root.querySelector("#stFile").value];
+   if(!target){msg.textContent="لا ملف عظة محفوظًا؛ جهّز ملفًا أولًا.";return;}
+   try{const label=insertStoryIntoFile(target,x,placeSel.value,verseText,ref);
+    msg.textContent=`أُدرجت القصة في ${label} وحُفظت محليًا على هذا الجهاز.`;}
+   catch(e){msg.textContent="تعذّر الإدراج: "+e.message;}};
+  const del=root.querySelector("#stDelete");
+  if(del)del.onclick=()=>{try{deleteMyStory(x.id);
+   msg.textContent="حُذفت قصتك من هذا الجهاز؛ ارجع لقائمة القصص.";}
+   catch(e){msg.textContent="تعذّر الحذف: "+e.message;}};
+ },"story:"+x.id+":"+Date.now());
+}
+function storyAddScreen(file){
+ const html=card(`<h2>أضف قصتك الخاصة</h2>
+ <p class="mut">قصتك محفوظة على جهازك فقط ومميزة بـ⭐، ولا تُنشر تلقائيًا.
+ إن كانت عن أشخاص حقيقيين فاذكر مصدرها في خانة المصدر، ولا تنسب وقائع لأحد دون مصدر.
+ القصة الكتابية تُروى بأمانة مع شاهدها.</p>
+ <label>العنوان بالفصحى</label><input id="saTitle" placeholder="مثال: باب لم يُغلق">
+ <label>النوع</label><select id="saKind"><option>توضيحية</option><option>كتابية</option></select>
+ <label>الموضوع</label><input id="saTopic" placeholder="مثال: غفران ومصالحة">
+ <label>الموضع المقترح في العظة</label><select id="saPlace">
+ <option value="intro">المقدمة</option><option value="axis" selected>أحد المحاور</option>
+ <option value="conclusion">الخاتمة والدعوة</option></select>
+ <label>نص القصة</label><textarea id="saStory" rows="6" placeholder="اكتب القصة باختصار ودفء…"></textarea>
+ <label>استخدامها في سياق العظة</label><input id="saUse" placeholder="أين تصلح وكيف تربط بالنص؟">
+ <label>المصدر (إن كانت عن أشخاص حقيقيين)</label><input id="saSource" placeholder="كتاب أو مرجع أو شهادة موثقة">
+ <label>الشاهد المرتبط نصًا</label><input id="saRef" placeholder="مثال: لوقا 15: 20">
+ <div class="row"><div><label>رمز السفر</label><input id="saCode" placeholder="LUK" dir="ltr"></div>
+ <div><label>الإصحاح</label><input id="saCh" type="number" min="1"></div></div>
+ <div class="row"><div><label>من آية</label><input id="saFrom" type="number" min="1"></div>
+ <div><label>إلى آية</label><input id="saTo" type="number" min="1"></div></div>
+ <label>كلمات مفتاحية للبحث</label><input id="saKw" placeholder="كلمات مفصولة بمسافات">
+ <button class="primary" id="saSave">حفظ قصتي على هذا الجهاز</button>
+ <p id="saMsg" class="mut" aria-live="polite"></p>`);
+ return openScr("أضف قصتك الخاصة",html,root=>{
+  const msg=root.querySelector("#saMsg"),v=id=>root.querySelector(id).value;
+  root.querySelector("#saSave").onclick=()=>{
+   try{const item=addMyStory({title:v("#saTitle"),kind:v("#saKind"),topic:v("#saTopic"),
+     place:v("#saPlace"),story:v("#saStory"),use:v("#saUse"),source:v("#saSource"),
+     ref:v("#saRef"),code:v("#saCode"),ch:v("#saCh"),from:v("#saFrom"),to:v("#saTo"),
+     keywords:v("#saKw")});
+    msg.textContent=`حُفظت قصتك «${item.title}» ⭐ على هذا الجهاز. ارجع لقائمة القصص لتراها وتدرجها.`;}
+   catch(e){msg.textContent="تعذّر الحفظ: "+e.message;}};
+ },"story-add:"+Date.now());
+}
+function storiesScreen(file){
+ const items=allStories();
+ const topics=[...new Set(items.map(x=>x.topic))];
+ const html=card(`<div style="text-align:center"><span class="badge">Gado · S.R.S</span>
+ <h2>قصص للعظة</h2></div>
+ <p class="mut">مكتبة قصص مصنفة بمواضيع ونصوص مناسبة وموضع مقترح في العظة:
+ قصص كتابية تُروى بأمانة مع شاهدها، وقصص توضيحية <b>ليست نصًا كتابيًا</b>
+ ولا تُنسب وقائعها لأشخاص حقيقيين دون مصدر. الآيات حرفيًا من فاندايك والعناوين بالفصحى.
+ قصصك ⭐ محفوظة على جهازك فقط.</p>
+ <label>ابحث في القصص</label><input id="stSearch" placeholder="مثال: غفران، ابن ضال، مصباح، رجاء">
+ <div class="row"><div><label>النوع</label><select id="stKind">
+ <option value="">الكل</option><option>كتابية</option><option>توضيحية</option></select></div>
+ <div><label>الموضوع</label><select id="stTopic"><option value="">كل المواضيع</option>
+ ${topics.map(t=>`<option>${E(t)}</option>`).join("")}</select></div></div>
+ <div class="row"><div><label>الموضع المقترح</label><select id="stPlaceF">
+ <option value="">كل المواضع</option><option value="intro">المقدمة</option>
+ <option value="axis">أحد المحاور</option><option value="conclusion">الخاتمة والدعوة</option></select></div>
+ <div><label style="display:block"><input type="checkbox" id="stMine" style="width:auto"> قصصي فقط ⭐</label></div></div>
+ <p id="stCount" class="mut" aria-live="polite"></p>
+ <div id="stList" class="screen-menu"></div>
+ <h3>قصصي الخاصة</h3>
+ <button id="stAdd">➕ أضف قصتي الخاصة</button>
+ <button id="stExport">⬇️ تصدير قصصي JSON</button>
+ <button id="stImportBtn">⬆️ استيراد قصص JSON</button>
+ <input id="stImport" type="file" accept=".json,application/json" style="display:none">
+ <p id="stMsg" class="mut" aria-live="polite"></p>`);
+ return openScr("قصص للعظة",html,root=>{
+  const list=root.querySelector("#stList"),count=root.querySelector("#stCount"),
+   msg=root.querySelector("#stMsg");
+  const render=()=>{
+   const found=storyFilter(allStories(),{q:root.querySelector("#stSearch").value,
+    kind:root.querySelector("#stKind").value,topic:root.querySelector("#stTopic").value,
+    place:root.querySelector("#stPlaceF").value,mineOnly:root.querySelector("#stMine").checked});
+   count.textContent=`${found.length} قصة`;
+   list.innerHTML=found.map(x=>`<button class="filebtn" data-story="${x.id}">
+    ${x.mine?"⭐":"📖"} ${E(x.title)} — ${E(x.topic)} · ${E(x.kind)} · ${E(STORY_PLACES[x.place]||"")}</button>`).join("")||
+    '<p class="mut">لا قصة مطابقة؛ جرّب كلمة أخرى.</p>';
+   list.querySelectorAll("[data-story]").forEach(b=>b.onclick=()=>
+    storyDetailScreen(allStories().find(x=>x.id===b.dataset.story),file));
+  };
+  ["#stSearch"].forEach(s=>root.querySelector(s).oninput=render);
+  ["#stKind","#stTopic","#stPlaceF","#stMine"].forEach(s=>root.querySelector(s).onchange=render);
+  root.querySelector("#stAdd").onclick=()=>storyAddScreen(file);
+  root.querySelector("#stExport").onclick=()=>{
+   const n=exportMyStories();msg.textContent=n?`صُدّرت ${n} قصة من قصصك.`:"لا قصص خاصة بعد لتصديرها.";};
+  const input=root.querySelector("#stImport");
+  root.querySelector("#stImportBtn").onclick=()=>input.click();
+  input.onchange=async e=>{
+   try{const raw=JSON.parse(await e.target.files[0].text());
+    const r=importMyStoriesData(raw);
+    msg.textContent=`تم الاستيراد بالدمج: أُضيفت ${r.added} قصة وتُركت ${r.skipped} موجودة أو غير صالحة.`;
+    render();}
+   catch(err){msg.textContent="تعذّر الاستيراد: "+err.message;}};
+  render();
+ },"stories:"+Date.now());
+}
+
+/* ================= تحديث 15: مكتبة مراجع ================= */
+const REFERENCE_CATEGORIES=["قاموس وموسوعة وفهرس","علم الوعظ وفن الوعظ والتفسير","إعداد درس كتابي فعال","دفاعيات وشبهات"];
+const REFERENCE_LIBRARY=[
+ {id:"r1",cat:REFERENCE_CATEGORIES[0],title:"قاموس الكتاب المقدس — بطرس عبد الملك",
+  desc:"قاموس عربي مرجعي لأسماء الكتاب المقدس وأماكنه ومصطلحاته، صفحة الكتاب في المكتبة المسيحية.",
+  rights:"رابط خارجي فقط؛ حقوق النشر لأصحابها، ولا يُنسخ محتوى الكتاب داخل التطبيق. راجع شروط الموقع قبل التنزيل أو إعادة النشر.",
+  url:"https://www.christianlib.com/22814.html/%d9%82%d8%a7%d9%85%d9%88%d8%b3-%d8%a7%d9%84%d9%83%d8%aa%d8%a7%d8%a8-%d8%a7%d9%84%d9%85%d9%82%d8%af%d8%b3-%d8%a8%d8%b7%d8%b1%d8%b3-%d8%b9%d8%a8%d8%af-%d8%a7%d9%84%d9%85%d9%84%d9%83/"},
+ {id:"r2",cat:REFERENCE_CATEGORIES[0],title:"قاموس الكتاب المقدس — نسخة PDF",
+  desc:"نسخة PDF من قاموس الكتاب المقدس مستضافة على أرشيف الإنترنت للاطلاع والبحث.",
+  rights:"رابط خارجي فقط؛ حقوق النشر لأصحابها، ولا يُنسخ محتوى الكتاب داخل التطبيق. تحقق من ترخيص النسخة قبل إعادة توزيعها.",
+  url:"https://ia903207.us.archive.org/23/items/GLOB09/A00833.pdf"},
+ {id:"r3",cat:REFERENCE_CATEGORIES[0],title:"موسوعة الكتاب المقدس — مدخل ومخططات",
+  desc:"ملف PDF من كلمة الحياة يقدم مدخلًا ومخططات موسوعية لأسفار الكتاب المقدس ومواضيعه.",
+  rights:"توزيع مجاني لا بيع كما هو معلن من الناشر؛ رابط خارجي فقط ولا يُنسخ المحتوى داخل التطبيق.",
+  url:"https://www.kalimatalhayat.com/images/stories/pdf/new/outlines/outlines-bible-entrance.pdf"},
+ {id:"r4",cat:REFERENCE_CATEGORIES[0],title:"تنزيلات مرجعية ملكية عامة",
+  desc:"صفحة تنزيلات كتابية مجانية من الملكية العامة: قواميس وفهارس ومراجع للدراسة.",
+  rights:"مواد ملكية عامة بحسب إعلان الموقع؛ رابط خارجي فقط، وراجع ترخيص كل ملف قبل إعادة نشره.",
+  url:"https://www.biblebookprofiler.com/ar/free-biblical-downloads.html"},
+ {id:"r5",cat:REFERENCE_CATEGORIES[1],title:"الوعظ التفسيري — دنيس لين",
+  desc:"كتاب PDF في علم الوعظ التفسيري: كيف يخرج الوعظ من النص الكتابي وسياقه بأمانة.",
+  rights:"رابط خارجي فقط؛ حقوق النشر لأصحابها، ولا يُنسخ محتوى الكتاب داخل التطبيق.",
+  url:"http://merf-arabiclibrary.com/Books/AlWa3z.pdf"},
+ {id:"r6",cat:REFERENCE_CATEGORIES[1],title:"الوعظ التفسيري — ديفيد هيلم",
+  desc:"كتاب «كيف نتكلم بكلمة الله اليوم» PDF عن فن الوعظ التفسيري المرتكز على النص.",
+  rights:"رابط خارجي فقط؛ حقوق النشر لأصحابها، ولا يُنسخ محتوى الكتاب داخل التطبيق.",
+  url:"http://ar.thegospelcoalition.org/wp-content/uploads/files/Alwz-Altfsyry-Kyf-Ntklm-Bklmt-Allah-Alywm-Expositional-Preaching-David-Helm-1.pdf"},
+ {id:"r7",cat:REFERENCE_CATEGORIES[2],title:"إعداد العظات الكرازية — رفيق إبراهيم",
+  desc:"منشور تعليمي على فيسبوك في إعداد العظة الكرازية ودرس كتابي فعال يوصل الرسالة بوضوح.",
+  rights:"رابط خارجي فقط؛ المحتوى لصاحبه على منصته، ولا يُنسخ داخل التطبيق. قد يتطلب فتحه حساب فيسبوك.",
+  url:"https://www.facebook.com/pastorrafiki/posts/pfbid0Wp74xixDXFdx8GBySiabQkKTXf4GZ8XVSoTtmHLnFJ77PyTpNmRQTYHDRYYLpmz7l"},
+ {id:"r8",cat:REFERENCE_CATEGORIES[3],title:"شبهات وهمية حول الكتاب المقدس — القس منيس عبد النور",
+  desc:"كتاب دفاعي مرتب حسب أسفار الكتاب المقدس من التكوين إلى الرؤيا، مع مقدمة عن التناقض والأسفار المفقودة والأبوكريفا والسند والمخطوطات. استُخدمت بنيته ومواضيعه مرجعًا لتصنيف أسئلة هذا القسم بصياغة أصلية دون نسخ نصه.",
+  rights:"رابط خارجي فقط؛ حقوق النشر لأصحابها، ولا يُنسخ محتوى الكتاب داخل التطبيق.",
+  url:"https://www.christianlib.com/13946.html/%d9%83%d8%aa%d8%a7%d8%a8-%d8%b4%d8%a8%d9%87%d8%a7%d8%aa-%d9%88%d9%87%d9%85%d9%8a%d8%a9-%d8%ad%d9%88%d9%84-%d8%a7%d9%84%d9%83%d8%aa%d8%a7%d8%a8-%d8%a7%d9%84%d9%85%d9%82%d8%af%d8%b3-pdf/"},
+ {id:"r9",cat:REFERENCE_CATEGORIES[3],title:"تطبيق كلام Kalam.app — مكتبة مسيحية عربية",
+  desc:"مكتبة مسيحية عربية مجانية فيها تفاسير ولاهوت وتاريخ كنيسة ودفاعيات وحياة مسيحية بشراكة دور نشر.",
+  rights:"رابط خارجي فقط؛ المحتوى لأصحابه ودور النشر الشريكة، ولا يُنسخ داخل التطبيق.",
+  url:"https://www.kalam.app/en"},
+ {id:"r10",cat:REFERENCE_CATEGORIES[3],title:"شبهات حول صحة الكتاب المقدس — الكلمة",
+  desc:"صفحة دفاعية عربية تعالج شبهات حول صحة الكتاب المقدس وموثوقيته.",
+  rights:"رابط خارجي فقط؛ حقوق النشر لأصحابها، ولا يُنسخ المحتوى داخل التطبيق.",
+  url:"https://www.alkalema.net/articl/shobhat.html"},
+ {id:"r11",cat:REFERENCE_CATEGORIES[3],title:"الدكتور غالي — مقالات دفاعية (فيديو)",
+  desc:"مرجع دفاعي رئيسي: رد على شبهات ونقد نصي وقانونية ورد على إلحاد، بتصنيفات ومواضيع استُند إليها بصياغة أصلية دون نسخ نصوصه.",
+  rights:"رابط خارجي فقط؛ حقوق النشر لصاحب الموقع، ولا يُنسخ المحتوى داخل التطبيق.",
+  url:"https://drghaly.com/articles?category=2&media=video"},
+ {id:"r12",cat:REFERENCE_CATEGORIES[3],title:"مقدمة علم اللاهوت الدفاعي — الدكتور غالي",
+  desc:"مقدمة في علم اللاهوت الدفاعي ومنهجه من موقع الدكتور غالي.",
+  rights:"رابط خارجي فقط؛ حقوق النشر لصاحب الموقع، ولا يُنسخ المحتوى داخل التطبيق.",
+  url:"https://drghaly.com/articles/12021/print"}];
+function referenceFilter(query,cat){
+ const q=normF(query||"");
+ return REFERENCE_LIBRARY.filter(r=>(!cat||r.cat===cat)&&
+  (!q||q.split(" ").every(w=>normF(r.title+" "+r.cat+" "+r.desc).includes(w))));
+}
+function referenceDetailScreen(r){
+ const html=card(`<span class="badge">مرجع خارجي — روابط فقط</span>
+ <h2>${E(r.title)}</h2>
+ <p><b>التصنيف:</b> ${E(r.cat)}</p>
+ <p>${E(r.desc)}</p>
+ <div class="warn"><b>تنبيه الحقوق:</b> ${E(r.rights)}</div>
+ <p class="mut" dir="ltr" style="word-break:break-all">${E(r.url)}</p>
+ <a class="filebtn" href="${E(r.url)}" target="_blank" rel="noopener noreferrer">🌐 افتح المرجع في موقع خارجي</a>
+ <button id="refCopy">نسخ الرابط</button>
+ <p id="refMsg" class="mut" aria-live="polite"></p>`);
+ return openScr("مكتبة مراجع",html,root=>{
+  const msg=root.querySelector("#refMsg");
+  root.querySelector("#refCopy").onclick=async()=>{
+   try{await navigator.clipboard.writeText(r.url);msg.textContent="نُسخ رابط المرجع.";}
+   catch(e){msg.textContent=r.url;}};
+ },"reference:"+r.id+":"+Date.now());
+}
+function referencesScreen(){
+ const html=card(`<div style="text-align:center"><span class="badge">Gado · S.R.S</span>
+ <h2>مكتبة مراجع</h2></div>
+ <p class="mut">روابط خارجية مصنفة لقاموس وموسوعة وفهرس الكتاب المقدس،
+ وعلم الوعظ وفن الوعظ والتفسير، وإعداد درس كتابي فعال.
+ <b>روابط فقط</b>: لا يُنسخ محتوى أي كتاب داخل التطبيق، وحقوق كل مرجع لأصحابه كما في تنبيهه.</p>
+ <label>ابحث في المراجع</label><input id="refSearch" placeholder="مثال: قاموس، وعظ تفسيري، موسوعة">
+ <label>التصنيف</label><select id="refCat"><option value="">كل التصنيفات</option>
+ ${REFERENCE_CATEGORIES.map(c=>`<option>${E(c)}</option>`).join("")}</select>
+ <p id="refCount" class="mut" aria-live="polite"></p>
+ <div id="refList" class="screen-menu"></div>`);
+ return openScr("مكتبة مراجع",html,root=>{
+  const list=root.querySelector("#refList"),count=root.querySelector("#refCount");
+  const render=()=>{
+   const found=referenceFilter(root.querySelector("#refSearch").value,
+    root.querySelector("#refCat").value);
+   count.textContent=`${found.length} مرجعًا`;
+   list.innerHTML=found.map(r=>`<button class="filebtn" data-ref="${r.id}">
+    📚 ${E(r.title)} — ${E(r.cat)}</button>`).join("")||
+    '<p class="mut">لا مرجع مطابق؛ جرّب كلمة أخرى.</p>';
+   list.querySelectorAll("[data-ref]").forEach(b=>b.onclick=()=>
+    referenceDetailScreen(REFERENCE_LIBRARY.find(r=>r.id===b.dataset.ref)));
+  };
+  root.querySelector("#refSearch").oninput=render;
+  root.querySelector("#refCat").onchange=render;render();
+ },"references:"+Date.now());
+}
+
+
+/* ================= تحديث 16: الشبهات والدفاعيات ================= */
+const MY_APO_KEY="sermon-my-apologetics";
+const APO_CATS=["شبهات حول الكتاب المقدس","دفاعيات","أسئلة العقيدة المسيحية"];
+const APO_SOURCES=[
+ {title:"شبهات وهمية حول الكتاب المقدس — القس منيس عبد النور (بنية ومواضيع مرتبة حسب الأسفار)",
+  url:"https://www.christianlib.com/13946.html/%d9%83%d8%aa%d8%a7%d8%a8-%d8%b4%d8%a8%d9%87%d8%a7%d8%aa-%d9%88%d9%87%d9%85%d9%8a%d8%a9-%d8%ad%d9%88%d9%84-%d8%a7%d9%84%d9%83%d8%aa%d8%a7%d8%a8-%d8%a7%d9%84%d9%85%d9%82%d8%af%d8%b3-pdf/"},
+ {title:"الدكتور غالي — مقالات دفاعية: رد على شبهات ونقد نصي وقانونية ورد على إلحاد",
+  url:"https://drghaly.com/articles?category=2&media=video"},
+ {title:"مقدمة علم اللاهوت الدفاعي — الدكتور غالي",url:"https://drghaly.com/articles/12021/print"},
+ {title:"تطبيق كلام Kalam.app — مكتبة مسيحية عربية مجانية",url:"https://www.kalam.app/en"},
+ {title:"شبهات حول صحة الكتاب المقدس — الكلمة",url:"https://www.alkalema.net/articl/shobhat.html"}];
+const APOLOGETICS=[{"id":"a1","cat":"شبهات حول الكتاب المقدس","topic":"التحريف والمخطوطات","title":"هل حُرّف الكتاب المقدس؟","question":"يُقال إن النص الأصلي ضاع وتغيّر عبر القرون، فكيف نثق بما بين أيدينا؟","textSays":"الكتاب يعلن ثبات كلمة الله، وتاريخ النص يُدرس بالمخطوطات والترجمات القديمة والاقتباسات الآبائية، لا بالادعاء وحده.","answer":"وجود اختلافات نسخية صغيرة بين المخطوطات أمر معروف ومعلن في الدراسات النصية، وأغلبها إملائي أو ترتيب كلمات، ولا يبني عقيدة وحده. كثرة المخطوطات وقدمها وقرب بعضها من زمن الكتابة يجعل إعادة بناء النص عملية قابلة للفحص، لا قفزة عمياء. السؤال الدقيق ليس: هل توجد فروق؟ بل: هل يوجد فرق يغيّر رسالة الكتاب؟ والجواب المدروس: لا.","distinguish":"نص صريح: ثبات الكلمة. استنتاج تاريخي: موثوقية النقل بالمقارنة. رأي: أي اتهام بتحريف مقصود يحتاج دليلًا نصيًا محددًا.","conclusion":"نثق بالنص بوعي لا بسذاجة، وندرس الفروق بهدوء واحترام.","code":"ISA","ch":40,"from":8,"to":8,"keywords":"تحريف مخطوطات نص أصلي"},{"id":"a2","cat":"شبهات حول الكتاب المقدس","topic":"التناقضات المزعومة","title":"هل في الكتاب تناقضات؟","question":"تُعرض أعداد وروايات مختلفة للحدث نفسه ويُقال إنها تناقضات تهدم الثقة.","textSays":"الكتاب يقدّم شهادات متعددة من زوايا مختلفة، ويطلب قراءة السياق والغرض قبل الحكم.","answer":"كثير مما يُسمى تناقضًا هو اختلاف تفصيل أو اختصار أو ترتيب أو تقريب عدد أو نسخ رقم في مخطوطة. الشهادات المستقلة تتفق في الجوهر وتختلف في بعض التفاصيل، وهذا متوقع في الرواية الصادقة. تبقى مواضع صعبة تستحق دراسة لغوية وتاريخية، والاعتراف بصعوبتها أصدق من إنكارها أو تضخيمها.","distinguish":"نص: الروايات كما هي. استنتاج: التوفيق المحتمل بينها. رأي: تفسير كل موضع صعب على حدة.","conclusion":"لا نبني إيماننا على تجاهل الأسئلة، بل على قراءة أمينة للكل.","code":"2TI","ch":3,"from":16,"to":17,"keywords":"تناقض اختلاف روايات أعداد"},{"id":"a3","cat":"شبهات حول الكتاب المقدس","topic":"التناقضات المزعومة","title":"لماذا تختلف روايات الأناجيل؟","question":"الأناجيل الأربعة لا تروي كل حدث بالكلمات نفسها، فهل أخطأ أحدها؟","textSays":"كل إنجيل شهادة موجهة لجمهور وغرض، ويوحنا يصرّح أنه اختار من آيات كثيرة ما كُتب ليؤمن القارئ.","answer":"الاختلاف في الاختيار والترتيب والتأكيد ليس كذبًا؛ أربعة شهود لحدث واحد يذكر كل منهم ما رآه وسمعه. الاتفاق على شخص يسوع وموته وقيامته هو القلب، والتفاصيل المتنوعة تكمّل الصورة. حين يبدو تعارض زمني أو عددي ندرسه في لغته وسياقه قبل إصدار حكم.","distinguish":"نص: تعدد الشهادات. استنتاج: أغراض الكتّاب. رأي: ترتيب بعض الأحداث بدقة.","conclusion":"أربع عدسات لشخص واحد، لا أربع قصص متناحرة.","code":"JHN","ch":20,"from":30,"to":31,"keywords":"أناجيل اختلاف شهود رواية"},{"id":"a4","cat":"شبهات حول الكتاب المقدس","topic":"العلم والتاريخ","title":"هل أخطأ الكتاب علميًا؟","question":"تُذكر عبارات عن الشمس والأرض ويُقال إنها تناقض العلم الحديث.","textSays":"الكتاب كتاب إعلان وخلاص يستخدم لغة البشر الظاهرية كما نقول اليوم: طلعت الشمس، دون ادعاء بحث فلكي.","answer":"يجب التمييز بين وصف ظاهري أو شعري وبين تعليم علمي مقصود. الكتاب لا يقدّم نفسه مرجع فيزياء، لكنه يعلن أن الخالق واحد وأن الخليقة منظمة وقابلة للفهم، وهو أساس شجع البحث العلمي تاريخيًا. بعض التأويلات القديمة أخطأت حين حمّلت النص ما لا يقوله، وخطأ المفسّر ليس خطأ النص.","distinguish":"نص: لغة وصفية في سياقها. استنتاج: علاقة الإيمان بالعلم. رأي: تأويل كل عبارة كونية.","conclusion":"نقرأ النص بنوعه الأدبي، ونحترم العلم في مجاله.","code":"PSA","ch":19,"from":1,"to":1,"keywords":"علم شمس أرض أخطاء علمية"},{"id":"a5","cat":"شبهات حول الكتاب المقدس","topic":"العلم والتاريخ","title":"هل الخروج وأريحا تاريخيان؟","question":"يُقال إن آثار الخروج وسقوط أريحا غير حاسمة، فهل القصة أسطورة؟","textSays":"الكتاب يربط إيمان إسرائيل بعمل الله في التاريخ، ويقدّم أسماء وأماكن وذاكرة جماعية طويلة.","answer":"الأدلة الأثرية للعصور القديمة جزئية بطبيعتها، وغياب دليل قاطع ليس دليل غياب. توجد نقاشات علمية حول التاريخ والحجم والمسار، ويجب عرضها بأمانة دون مبالغة من أي طرف. مركز الرسالة أن الله يحرر المستعبَدين ويدعوهم للعهد، وهو معنى لا يقوم على معول أثري واحد.","distinguish":"نص: رواية الخروج والعهد. استنتاج: قراءات أثرية متنافسة. رأي: تاريخ وحجم الحدث بدقة.","conclusion":"نميّز بين يقين الإيمان وحدود الحفريات.","code":"EXO","ch":20,"from":2,"to":2,"keywords":"خروج أريحا آثار تاريخ"},{"id":"a6","cat":"شبهات حول الكتاب المقدس","topic":"العنف والحروب","title":"كيف يأمر إله محبة بالحرب؟","question":"في العهد القديم حروب وأوامر قاسية، فكيف يتوافق ذلك مع محبة الله؟","textSays":"الكتاب يقدّم الله قدوسًا وعادلًا ورحيمًا معًا، ويروي تاريخ شعب في عالم عنيف، لا وصفة حرب لكل زمن.","answer":"أوامر الحرب في سياقها مرتبطة بعهد وأرض ودينونة محددة، وليست رخصة عامة للمؤمنين اليوم؛ فالعهد الجديد يأمر بمحبة الأعداء ويرفض الانتقام الشخصي. يبقى النص صعبًا أخلاقيًا ولا نجمّله، لكن قراءته ضمن إعلان متدرج يبلغ ذروته في المسيح تمنع تحويله إلى تبرير للعنف المعاصر.","distinguish":"نص: أوامر تاريخية محددة ومحبة الأعداء. استنتاج: تدرج الإعلان. رأي: تفاصيل كل حرب.","conclusion":"لا نستخدم الكتاب لتبرير كراهية أحد اليوم.","code":"MAT","ch":5,"from":43,"to":44,"keywords":"عنف حرب عهد قديم محبة أعداء"},{"id":"a7","cat":"شبهات حول الكتاب المقدس","topic":"العنف والحروب","title":"إبادة الكنعانيين: أين الرحمة؟","question":"أمر إبادة مدن كنعانية يبدو قاسيًا خصوصًا مع الأطفال، فكيف يُفهم؟","textSays":"النص يربط الدينونة بفساد طويل وعبادة أصنام، ويعلن أن الله لا يسرّ بموت الشرير بل برجوعه.","answer":"هذا من أصعب نصوص الكتاب ولا يصح التعامل معه بخفة. لاحظ أن اللغة الحربية القديمة تستخدم تعبيرات شاملة، وأن شعوبًا قيل إنها أُبيدت بقيت موجودة في الرواية نفسها، مما يدعو لقراءة أدبية حذرة. كما أن إسرائيل نفسها نالت الدينونة حين فسدت، فالمعيار ليس عرقيًا. يبقى سؤال الألم قائمًا ونعترف بحدود فهمنا.","distinguish":"نص: دينونة ورحمة معلنتان. استنتاج: لغة الحرب القديمة. رأي: حجم التنفيذ التاريخي.","conclusion":"نقرأ النص الصعب بتواضع، ولا نحوّله لسلاح ضد الناس.","code":"EZK","ch":33,"from":11,"to":11,"keywords":"كنعانيين إبادة رحمة دينونة"},{"id":"a8","cat":"شبهات حول الكتاب المقدس","topic":"المرأة","title":"هل يمنع الكتاب المرأة من الكلام؟","question":"نصوص عن صمت النساء تُستخدم لإسكات المرأة، فهل هذا تعليم دائم؟","textSays":"الكتاب نفسه يذكر نساء تنبأن وصلّين وعلّمن وخدمن، وبولس يوصي بنساء شريكات في الخدمة.","answer":"أوامر الصمت وردت في سياق كنائس محددة واضطراب وتعلّم، وتُقرأ مع بقية الشواهد لا ضدها. التفسيرات تختلف بين الكنائس، لكن إهانة المرأة أو اعتبارها أقل قيمة يناقض خلقها على صورة الله وكرامتها في المسيح. نعرض الخلاف بأمانة ولا نقدّم رأيًا كنسيًا كأنه النص نفسه.","distinguish":"نص: نساء خادمات ونصوص نظام محددة. استنتاج: سياق كورنثوس. رأي: حدود الدور الكنسي اليوم.","conclusion":"كرامة المرأة ثابتة، والخلاف التفسيري يُدار باحترام.","code":"GAL","ch":3,"from":28,"to":28,"keywords":"مرأة صمت خدمة بولس"},{"id":"a9","cat":"شبهات حول الكتاب المقدس","topic":"المرأة","title":"هل خضوع المرأة يعني دونيتها؟","question":"يُقال إن تعليم الخضوع يجعل المرأة أقل من الرجل في القيمة والحقوق.","textSays":"النص يربط العلاقة الزوجية بمحبة المسيح الباذلة للكنيسة، ويأمر الرجل أن يحب ويضحي لا أن يتسلط.","answer":"الخضوع في سياقه ليس إلغاء عقل أو كرامة أو أمان، ولا يبرر عنفًا أو إكراهًا أبدًا. الصورة الكتابية شراكة وتكامل ومسؤولية متبادلة أمام الله، وأي استخدام للنص لتبرير الإيذاء انحراف عنه. تختلف الكنائس في تطبيق الأدوار، لكنها لا تملك أن تنقص قيمة المرأة.","distinguish":"نص: محبة باذلة وكرامة الخلق. استنتاج: شكل الشراكة. رأي: تطبيقات كنسية مختلفة.","conclusion":"لا كرامة تُنتقص باسم النص.","code":"EPH","ch":5,"from":25,"to":25,"keywords":"مرأة خضوع زواج كرامة"},{"id":"a10","cat":"شبهات حول الكتاب المقدس","topic":"العبودية والمجتمع","title":"لماذا لم يلغِ الكتاب العبودية فورًا؟","question":"توجد قوانين تنظم العبودية ورسائل تخاطب العبيد، فهل يقرّها الله؟","textSays":"الخلق على صورة الله والخروج من العبودية ومساواة المؤمنين في المسيح بذور تهدم منطق الاستعباد.","answer":"الكتاب تعامل مع واقع اجتماعي قائم فنظّم وحدّ من القسوة وفتح باب الحرية، ورسالة فليمون تعيد العبد أخًا محبوبًا لا أداة. الإلغاء التاريخي احتاج قرونًا ومؤمنين استندوا لهذه البذور. الاعتراف بأن النص لم يصدر قانون إلغاء فوري أصدق من ادعاء أنه فعل، وقراءته الكاملة تدفع لكرامة كل إنسان.","distinguish":"نص: كرامة الإنسان والأخوة. استنتاج: مسار تاريخي للإلغاء. رأي: سرعة التغيير الاجتماعي.","conclusion":"من صورة الله تبدأ حرية الإنسان وكرامته.","code":"PHM","ch":1,"from":16,"to":16,"keywords":"عبودية عبيد حرية فليمون"},{"id":"a11","cat":"شبهات حول الكتاب المقدس","topic":"المرأة","title":"تعدد الزوجات في العهد القديم؟","question":"آباء وملوك تزوجوا أكثر من واحدة، فهل هذا مثال يُقتدى به؟","textSays":"الخلق يقدّم رجلًا وامرأة جسدًا واحدًا، ويسوع يرجع لهذا الأصل حين يُسأل عن الزواج.","answer":"رواية الكتاب لفعل لا تعني إقراره؛ قصص التعدد مليئة بالغيرة والألم والانقسام. الناموس نظّم واقعًا قائمًا وحدّ من ظلمه، لكن المثال المعلن من البدء وحدة الزواج وأمانته. نقرأ القصص بثمارها لا بعناوينها فقط.","distinguish":"نص: أصل الزواج الواحد. استنتاج: ثمار التعدد في الروايات. رأي: تفاصيل قانونية قديمة.","conclusion":"ما رواه الكتاب ليس دائمًا ما أوصى به.","code":"GEN","ch":2,"from":24,"to":24,"keywords":"تعدد زوجات زواج"},{"id":"a12","cat":"شبهات حول الكتاب المقدس","topic":"المرأة","title":"ماذا يقول الكتاب عن الطلاق؟","question":"هل الطلاق ممنوع مطلقًا، وماذا عن العنف والخيانة والهجر؟","textSays":"يسوع يشدد على قدسية العهد ويرجع لأصل الخلق، والرسائل تعالج حالات هجر وانكسار واقعية.","answer":"المبدأ: الزواج عهد لا يُكسر بخفة. لكن سلامة الإنسان ليست ثانوية، والعنف خطية تستوجب حماية وتدخلًا لا صمتًا. تختلف الكنائس في حدود السماح بالطلاق والزواج ثانية، فيُعرض الخلاف بأمانة وتُعالج كل حالة رعويًا وقانونيًا بحكمة.","distinguish":"نص: قدسية العهد. استنتاج: معالجة الحالات المنكسرة. رأي: حدود التطبيق الكنسي.","conclusion":"نحمي العهد ونحمي الإنسان معًا.","code":"MAT","ch":19,"from":6,"to":6,"keywords":"طلاق زواج عنف هجر"},{"id":"a13","cat":"شبهات حول الكتاب المقدس","topic":"الألم والشر","title":"هل الجحيم عقاب أبدي ظالم؟","question":"كيف يكون عقابًا أبديًا على حياة محدودة، وهل يتوافق مع محبة الله؟","textSays":"الكتاب يحذر من دينونة حقيقية وانفصال عن الله، ويعلن أن الله لا يشاء هلاك أحد بل توبته.","answer":"الصور الكتابية عن الجحيم قوية ورمزية جزئيًا، وتفسير طبيعته ومدته موضع خلاف بين المؤمنين أنفسهم. القلب المعلن: رفض الله له عواقب خطيرة، والله عادل ومحب ويقدّم الخلاص. لا نستخدم الجحيم للتهديد والتلاعب، ولا نخفف تحذير النص حتى يختفي.","distinguish":"نص: دينونة ورغبة الله في التوبة. استنتاج: طبيعة العقاب. رأي: تفاصيل رمزية ومدة.","conclusion":"نعلن العدل والرحمة معًا دون تخويف رخيص.","code":"2PE","ch":3,"from":9,"to":9,"keywords":"جحيم عقاب أبدي دينونة"},{"id":"a14","cat":"شبهات حول الكتاب المقدس","topic":"الألم والشر","title":"لماذا يتألم الأبرياء؟","question":"أطفال ومرضى ومظلومون يتألمون، فأين الله العادل المحب؟","textSays":"الكتاب لا يقدّم معادلة باردة، بل يصرخ مع المتألم في المزامير وأيوب، ويقدّم مسيحًا متألمًا معنا.","answer":"الألم ثمرة عالم منكسر وحرية بشرية وطبيعة ساقطة، وليس دائمًا عقابًا شخصيًا؛ يسوع رفض ربط كل مصيبة بخطية صاحبها. لا نملك تفسيرًا لكل حالة، والجواب المسيحي حضور ومواساة ورجاء قيامة قبل أن يكون شرحًا. من يقول للمتألم كلامًا قاسيًا باسم الله يسيء لله وللإنسان.","distinguish":"نص: صراخ المتألم وحضور المسيح. استنتاج: أسباب عامة للألم. رأي: سبب حالة بعينها.","conclusion":"عند الألم نقدّم الحضور قبل التفسير.","code":"JHN","ch":9,"from":3,"to":3,"keywords":"ألم أبرياء مرض ظلم أيوب"},{"id":"a15","cat":"شبهات حول الكتاب المقدس","topic":"الألم والشر","title":"من أين جاء الشر إن كان الله صالحًا؟","question":"إن خلق الله كل شيء، فهل خلق الشر أيضًا؟","textSays":"الخلق وُصف بأنه حسن، والشر دخل بعصيان وحرية مخلوقات رفضت الخير.","answer":"الشر في الفهم المسيحي ليس مادة خلقها الله، بل فساد للخير وانحراف إرادة. حرية حقيقية تعني إمكان الرفض، ولو منع الله كل رفض لانتفت المحبة الحرة. يبقى توقيت سماح الله وحدوده سرًا جزئيًا، لكن الصليب يعلن أن الله لا يقف بعيدًا عن الشر بل يواجهه ويغلبه.","distinguish":"نص: خلق حسن وعصيان الإنسان. استنتاج: طبيعة الشر كفساد. رأي: تفاصيل نشأة الشر الملائكي.","conclusion":"الله مصدر الخير، والشر دخيل سيُهزم.","code":"GEN","ch":1,"from":31,"to":31,"keywords":"شر أصل خطية حرية"},{"id":"a16","cat":"شبهات حول الكتاب المقدس","topic":"الخلق والعلم","title":"الخلق أم التطور؟","question":"هل يجب الاختيار بين الكتاب والعلم في أصل الإنسان والكون؟","textSays":"الكتاب يعلن أن الله الخالق وأن الإنسان على صورته وله كرامة ومسؤولية، وهو إعلان معنى وغاية.","answer":"المؤمنون يختلفون: خلق خاص، تطور موجّه، قراءات أدبية لأيام التكوين. العلم يصف آليات قابلة للقياس، والإيمان يجيب عن المصدر والغاية والقيمة. لا نقدّم رأيًا واحدًا كأنه عقيدة خلاص، ولا نجعل الإنسان مجرد صدفة بلا معنى. الحوار الصادق يحترم النص والمختبر معًا.","distinguish":"نص: الله خالق والإنسان مكرّم. استنتاج: علاقة الآلية بالغاية. رأي: نموذج الأصل وتوقيته.","conclusion":"الخلاف في الآلية لا يلغي الخالق ولا كرامة الإنسان.","code":"GEN","ch":1,"from":27,"to":27,"keywords":"خلق تطور أصل إنسان"},{"id":"a17","cat":"شبهات حول الكتاب المقدس","topic":"الخلق والعلم","title":"أيام التكوين وعمر الأرض؟","question":"هل الأيام حرفية وعمر الأرض آلاف السنين فقط؟","textSays":"تكوين 1 نص منظم شعري البنية يعلن سيادة الله وترتيب الخليقة ويوم الراحة.","answer":"قراءات متعددة: أيام حرفية، عصور طويلة، إطار أدبي. النص لا يقدّم تاريخًا جيولوجيًا مفصلًا، والأنساب لا تُستخدم دائمًا كآلة حاسبة. العقيدة الثابتة: الله خلق وكل شيء له وبه، أما العمر والآلية فموضع بحث واجتهاد.","distinguish":"نص: الله خالق الكل. استنتاج: بنية النص الأدبية. رأي: طول الأيام وعمر الأرض.","conclusion":"لا نحوّل اجتهادًا زمنيًا إلى امتحان إيمان.","code":"COL","ch":1,"from":16,"to":16,"keywords":"أيام تكوين عمر أرض"},{"id":"a18","cat":"شبهات حول الكتاب المقدس","topic":"الخلق والعلم","title":"هل حدث طوفان عالمي؟","question":"رواية الطوفان تشبه قصص شعوب أخرى، فهل هي أسطورة مقتبسة؟","textSays":"الكتاب يقدّم الطوفان دينونة ورحمة وعهدًا مع نوح والخليقة.","answer":"تشابه روايات الطوفان في الشرق القديم معروف، والتفسيرات تختلف: حدث عالمي، إقليمي واسع، أو رواية لاهوتية بلغة عصرها. لا نخترع أدلة جيولوجية ولا نهرب من الأسئلة. رسالة النص الثابتة: الله يدين الشر ويحفظ حياة ويقيم عهدًا، وهي رسالة تُقرأ مع دراسة التاريخ بأمانة.","distinguish":"نص: دينونة وعهد. استنتاج: علاقة الروايات القديمة. رأي: نطاق الطوفان الجغرافي.","conclusion":"نميّز رسالة النص عن حدود إعادة بناء الحدث.","code":"GEN","ch":9,"from":13,"to":13,"keywords":"طوفان نوح أسطورة"},{"id":"a19","cat":"شبهات حول الكتاب المقدس","topic":"المعجزات","title":"يونان والحوت: معقول؟","question":"ابتلاع حوت لإنسان وبقاؤه حيًا يبدو مستحيلًا، فهل القصة رمزية؟","textSays":"يسوع أشار لآية يونان وربطها بموته وقيامته، والنص يقدّم يونان نبيًا مرسلًا لنينوى.","answer":"النص يقول سمكة عظيمة لا يحدد نوعها علميًا. إن كان الله موجودًا فالمعجزة ممكنة من حيث المبدأ، وإن لم يكن فكل معجزة مستحيلة سلفًا؛ الخلاف فلسفي قبل أن يكون بيولوجيًا. بعضهم يقرأ السفر تعليميًا رمزيًا، لكن إشارة يسوع تجعل التعامل معه بجدية واجبًا.","distinguish":"نص: إشارة يسوع ليونان. استنتاج: إمكان المعجزة. رأي: نوع السمكة وتفاصيل البقاء.","conclusion":"السؤال الأعمق: هل يوجد إله يقدر؟","code":"MAT","ch":12,"from":40,"to":40,"keywords":"يونان حوت سمكة معجزة"},{"id":"a20","cat":"شبهات حول الكتاب المقدس","topic":"المعجزات","title":"هل المعجزات خرافة؟","question":"العلم يفسر الظواهر بقوانين، فلماذا نصدق معجزات قديمة؟","textSays":"الكتاب يقدّم المعجزة علامة على ملكوت الله، لا استعراضًا ولا بديلًا عن الطب والعقل.","answer":"القانون الطبيعي يصف المعتاد، والمعجزة ادعاء حدث استثنائي بفعل الله، فلا تُدحض بمجرد تسميتها مستحيلة. تُفحص الشهادات تاريخيًا، ولا تُقبل كل قصة عجيبة بلا تمييز. الإيمان المسيحي يقوم على قيامة يسوع أولًا، لا على كل رواية شعبية.","distinguish":"نص: علامات الملكوت. استنتاج: إمكان الاستثناء الإلهي. رأي: كل رواية معجزة بعينها.","conclusion":"نصدق بتمييز، لا بسذاجة ولا بإنكار مسبق.","code":"ACT","ch":2,"from":22,"to":22,"keywords":"معجزات خرافة علم"},{"id":"a21","cat":"شبهات حول الكتاب المقدس","topic":"النبوات","title":"هل كُتبت النبوات بعد الحدث؟","question":"يُقال إن نبوات دقيقة كُتبت بعد وقوعها لتظهر إعجازية.","textSays":"الكتاب يربط النبوة بأمانة الله ووعوده، وبعض النصوص مؤرخة قبل أحداثها بمخطوطات وشهادات.","answer":"كل نبوة تُدرس على حدة: تاريخ النص، وضوح الإشارة، وسياقها الأصلي، واحتمال تحققها الذاتي. التعميم من الطرفين ضعيف. مخطوطات البحر الميت أثبتت قدم نصوص كثيرة قبل المسيح، لكنها لا تحسم كل تفسير. الأمانة تقتضي عرض القوي والضعيف معًا.","distinguish":"نص: وعود الله. استنتاج: تأريخ المخطوطات. رأي: تطبيق نبوة بعينها.","conclusion":"لا نبالغ في الدليل ولا نهرب منه.","code":"ISA","ch":46,"from":10,"to":10,"keywords":"نبوات بعد حدث مخطوطات"},{"id":"a22","cat":"شبهات حول الكتاب المقدس","topic":"القيامة","title":"تناقض شهود القيامة؟","question":"روايات القيامة تختلف في عدد النساء والملائكة والترتيب، فهل اختُلقت؟","textSays":"كل الروايات تتفق أن القبر وُجد فارغًا وأن يسوع ظهر حيًا لتلاميذه.","answer":"اختلاف التفاصيل مع اتفاق الجوهر نمط شهادات مستقلة، لا نص منسوخ متفق عليه. شهادة النساء أولًا كانت محرجة ثقافيًا، فاختلاقها غير مرجح. تبقى محاولات ترتيب صباح القيامة اجتهادية، لكن قلب الادعاء واحد وقابل للفحص التاريخي.","distinguish":"نص: قبر فارغ وظهورات. استنتاج: استقلال الشهادات. رأي: ترتيب الزيارات الدقيق.","conclusion":"اتفاق الجوهر أهم من تطابق كل تفصيل.","code":"1CO","ch":15,"from":3,"to":4,"keywords":"قيامة شهود نساء ملائكة"},{"id":"a23","cat":"شبهات حول الكتاب المقدس","topic":"القيامة","title":"جسد القيامة: مادي أم روحي؟","question":"هل قام يسوع بجسد حقيقي أم ظهر كروح ورؤيا؟","textSays":"الأناجيل تذكر جسدًا يُلمس ويأكل، وبولس يتكلم عن جسد ممجد غير فاسد.","answer":"القيامة المسيحية ليست عودة لحياة عادية ولا هروب روح من جسد، بل جسد حقيقي متحوّل. لذلك هي رجاء للخليقة كلها لا للروح فقط. تفاصيل طبيعة الجسد الممجد تتجاوز خبرتنا، والنص يستخدم تشبيه البذرة ليقرّب لا ليشرح كل شيء.","distinguish":"نص: جسد حقيقي ممجد. استنتاج: استمرارية وتحول. رأي: فيزياء الجسد الممجد.","conclusion":"القيامة انتصار للحياة لا هروب منها.","code":"1CO","ch":15,"from":42,"to":44,"keywords":"جسد قيامة روح مادي"},{"id":"a24","cat":"شبهات حول الكتاب المقدس","topic":"لاهوت المسيح","title":"هل قال يسوع أنا الله؟","question":"لا توجد عبارة حرفية بهذه الصيغة، فهل لاهوته اختراع لاحق؟","textSays":"يسوع غفر الخطايا، وقبل السجود، وتكلم بسلطان الشريعة، واستخدم أنا هو، وأعلن وحدته مع الآب.","answer":"السؤال ليس عن صيغة واحدة بل عن مجموع الأقوال والأعمال ورد فعل سامعيه الذين فهموا ادعاءه وحاولوا رجمه. الكنيسة صاغت لاحقًا لغة دقيقة لما آمنت به من البدء. نعرض الشواهد بسياقها ولا ننتقي آية واحدة معزولة.","distinguish":"نص: أقوال يسوع وأعماله. استنتاج: فهم السامعين. رأي: صياغات لاهوتية لاحقة.","conclusion":"لاهوت المسيح يُقرأ من الصورة الكاملة.","code":"JHN","ch":10,"from":30,"to":30,"keywords":"يسوع الله أنا هو لاهوت"},{"id":"a25","cat":"شبهات حول الكتاب المقدس","topic":"الثالوث","title":"الثالوث: واحد أم ثلاثة؟","question":"كيف يكون الله واحدًا وثلاثة دون تناقض رياضي؟","textSays":"الكتاب يعلن إلهًا واحدًا، ويقدّم الآب والابن والروح القدس أشخاصًا متميزين يعملون معًا.","answer":"الثالوث لا يعني ثلاثة آلهة ولا إلهًا واحدًا بثلاثة أقنعة. اللغة البشرية تقرّب سرًا: جوهر واحد وثلاثة أقانيم. التشبيهات كلها ناقصة وتُستخدم بحذر. العقيدة وُلدت من قراءة النص كله: وحدانية الله ولاهوت الابن والروح وتمايزهما.","distinguish":"نص: وحدانية وتمايز الآب والابن والروح. استنتاج: صياغة الأقانيم. رأي: التشبيهات التوضيحية.","conclusion":"سرّ يُعبد بتواضع لا معادلة تُختزل.","code":"DEU","ch":6,"from":4,"to":4,"keywords":"ثالوث واحد ثلاثة أقانيم"},{"id":"a26","cat":"شبهات حول الكتاب المقدس","topic":"لاهوت المسيح","title":"ابن الله: هل وُلد من الله جسديًا؟","question":"لقب ابن الله يُفهم أحيانًا ولادة جسدية، فما معناه الكتابي؟","textSays":"الكتاب ينفي تشبيه الله بالبشر، ويقدّم الابن أزليًا مع الآب، مولودًا لا مخلوقًا في صياغة الكنيسة.","answer":"ابن في اللغة الكتابية قد تعني الطبيعة والمكانة والعلاقة، لا تناسلًا جسديًا. ميلاد يسوع من مريم هو تجسد الابن الأزلي إنسانًا، لا بداية وجوده. احترام معتقدات الآخرين يقتضي شرح ما نؤمن به فعلًا لا ما يُنسب إلينا خطأ.","distinguish":"نص: أزلية الكلمة وتجسده. استنتاج: معنى البنوة. رأي: مصطلحات شرحية.","conclusion":"بنوة المسيح علاقة أزلية لا ولادة جسدية.","code":"JHN","ch":1,"from":1,"to":1,"keywords":"ابن الله ولادة تجسد"},{"id":"a27","cat":"شبهات حول الكتاب المقدس","topic":"الخلاص","title":"لماذا الصليب والدم؟","question":"لماذا لا يغفر الله بكلمة دون موت المسيح؟","textSays":"الكتاب يقدّم الصليب محبة وعدلًا معًا: الله يتحمل كلفة الغفران بدل أن يتجاهل الشر.","answer":"الغفران الحقيقي ليس إنكار الأذى؛ من يغفر يتحمل الخسارة. في الصليب لا يعاقب الله بريئًا غريبًا، بل الله نفسه في المسيح يحمل خطية العالم. نظريات الكفارة متعددة الصور: فداء ومصالحة وانتصار وذبيحة، وكلها تشير لعمل واحد. الدم لغة حياة مبذولة لا تعطش للعنف.","distinguish":"نص: محبة الله وبذل المسيح. استنتاج: صور الكفارة. رأي: ترتيب النظريات.","conclusion":"الصليب عدل لا يلغي الرحمة ورحمة لا تلغي العدل.","code":"ROM","ch":5,"from":8,"to":8,"keywords":"صليب دم كفارة غفران"},{"id":"a28","cat":"شبهات حول الكتاب المقدس","topic":"الخلاص","title":"إيمان بلا أعمال: رخصة للخطية؟","question":"إن كان الخلاص بالإيمان، فلماذا يعمل المؤمن صالحًا؟","textSays":"بولس يعلن التبرير بالإيمان، ويعقوب يحذر من إيمان ميت بلا ثمر.","answer":"الإيمان الحي يثمر أعمالًا كما تثمر الشجرة الحية؛ الأعمال نتيجة الخلاص ودليله لا ثمنه. من يستخدم النعمة رخصة للشر لم يفهم النعمة. بولس ويعقوب يعالجان خطأين متقابلين: الاتكال على الأعمال، وادعاء إيمان بلا تغيير.","distinguish":"نص: تبرير بالإيمان وثمر الأعمال. استنتاج: علاقة السبب بالنتيجة. رأي: صياغات مدارس لاهوتية.","conclusion":"نخلص بالإيمان وحده، والإيمان الحي لا يبقى وحده.","code":"JAS","ch":2,"from":17,"to":17,"keywords":"إيمان أعمال نعمة يعقوب"},{"id":"a29","cat":"شبهات حول الكتاب المقدس","topic":"الخلاص","title":"أعمال غير المؤمن الصالحة؟","question":"إنسان صالح لا يؤمن بالمسيح، هل تذهب أعماله سدى؟","textSays":"الكتاب يكرم الخير أين وجد، ويعلن أن الخلاص عطية الله بالمسيح لا أجر استحقاق.","answer":"لا نحتقر خير أحد ولا نحكم على مصير شخص بعينه؛ الدينونة لله العادل الرحيم. السؤال الكتابي أعمق من مقارنة أخلاقية: حاجة الإنسان لمصالحة مع الله وتجديد قلب. نعرض الإيمان باحترام دون ادعاء أن المؤمنين أفضل أخلاقيًا دائمًا.","distinguish":"نص: الخلاص عطية والدينونة لله. استنتاج: قيمة الخير العام. رأي: مصير أفراد بعينهم.","conclusion":"نكرم الخير ونترك الحكم الأخير لله.","code":"EPH","ch":2,"from":8,"to":9,"keywords":"أعمال صالحة غير مؤمن خلاص"},{"id":"a30","cat":"شبهات حول الكتاب المقدس","topic":"المعمودية","title":"معمودية الأطفال أم المؤمنين؟","question":"هل تُعمَّد الأطفال أم فقط من يؤمن ويعترف؟","textSays":"العهد الجديد يربط المعمودية بالتوبة والإيمان والاعتراف، والمعمدانية تمارسها بالتغطيس للمؤمنين.","answer":"كنائس أخرى تستند لعهد الختان وعماد بيوت كاملة. الخلاف قديم ومحترم بين مؤمنين، لكن مرجعيتنا المعمدانية: معمودية المؤمن بالتغطيس طاعة وشهادة لا وسيلة خلاص بذاتها. لا نجعل الخلاف سبب احتقار لأي كنيسة.","distinguish":"نص: إيمان ثم معمودية في أمثلة كثيرة. استنتاج: ممارسة الكنيسة الأولى. رأي: عماد الأطفال.","conclusion":"المعمودية شهادة إيمان حي.","code":"ACT","ch":8,"from":36,"to":37,"keywords":"معمودية أطفال تغطيس مؤمنين"},{"id":"a31","cat":"شبهات حول الكتاب المقدس","topic":"القانونية","title":"أسفار محذوفة وأبوكريفا؟","question":"هل حذفت الكنيسة أسفارًا من الكتاب تخفي الحقيقة؟","textSays":"قانون العهد الجديد تشكل بمعايير: رسولية وقدم وقبول الكنائس واتساق التعليم.","answer":"كتب أبوكريفية وأناجيل متأخرة موجودة ومعروفة وتُدرس تاريخيًا، لا سر مخفي. بعضها متأخر قرونًا ومختلف المضمون. الأسفار القانونية الثانية تختلف الكنائس في اعتبارها، ونعرض ذلك بأمانة. السؤال: ما معيار القبول؟ لا: هل توجد كتابات قديمة أخرى؟","distinguish":"نص: شهادة الرسل. استنتاج: معايير القانونية. رأي: قيمة كتابات غير قانونية.","conclusion":"لا أسرار مخفية، بل معايير معلنة للفحص.","code":"LUK","ch":1,"from":1,"to":4,"keywords":"أبوكريفا أسفار محذوفة قانونية"},{"id":"a32","cat":"شبهات حول الكتاب المقدس","topic":"التحريف والمخطوطات","title":"ترجمات مختلفة: أيها الصحيحة؟","question":"الترجمات تختلف في كلمات وآيات، فأي نسخة هي كلمة الله؟","textSays":"النصوص الأصلية عبرية وآرامية ويونانية، والترجمة نقل أمين للمعنى بلغة أخرى.","answer":"اختلاف الترجمات طبيعي بين حرفية وتفسيرية، وبعض الفروق من مخطوطات مختلفة تُذكر في الهوامش. فاندايك مرجعنا العربي للاقتباس، ومقارنة الترجمات تساعد الفهم لا تهدمه. لا ترجمة معصومة بذاتها، والأمانة تُقاس بقربها من الأصل ووضوحها.","distinguish":"نص: أصول لغوية متعددة. استنتاج: منهج الترجمة. رأي: تفضيل ترجمة بعينها.","conclusion":"نقارن الترجمات لنفهم، لا لنضيع.","code":"NEH","ch":8,"from":8,"to":8,"keywords":"ترجمات فاندايك اختلاف نسخ"},{"id":"a33","cat":"شبهات حول الكتاب المقدس","topic":"العنف والحروب","title":"هل أمر الله بالكذب والسرقة؟","question":"خروج بني إسرائيل بأمتعة المصريين وقصص خداع تبدو أمرًا بالسرقة والكذب.","textSays":"النص يقدّم خروجًا من عبودية وتعويضًا عن سنين سخرة، ويميز بين رواية فعل وأمر أخلاقي عام.","answer":"طلب الأمتعة في سياقه تعويض عبيد محررين ووداع، لا سرقة ليلية. قصص الخداع تُروى بثمارها ولا تُجعل قاعدة؛ وصية لا تكذب ولا تسرق ثابتة. قراءة السياق تمنع تحويل قصة تاريخية لرخصة أخلاقية.","distinguish":"نص: وصايا الصدق والأمانة. استنتاج: سياق الخروج. رأي: تقييم أفعال أشخاص بعينهم.","conclusion":"السياق يحفظ النص من سوء الاستخدام.","code":"EXO","ch":20,"from":15,"to":16,"keywords":"سرقة كذب مصريين خروج"},{"id":"a34","cat":"شبهات حول الكتاب المقدس","topic":"العنف والحروب","title":"مزامير اللعنات والانتقام؟","question":"مزامير تدعو على الأعداء بقسوة، فهل تليق بصلاة المؤمن؟","textSays":"المزامير صلوات متألمين يسلّمون الانتقام لله بدل تنفيذه بأيديهم.","answer":"لغة اللعنة صرخة مظلوم أمام القاضي العادل، لا إذن بكراهية شخصية اليوم. يسوع علّم الصلاة للأعداء، فنقرأ المزامير بصدق الألم وبنور المسيح. إخفاء الغضب عن الله ليس قداسة؛ تسليمه له بداية شفاء.","distinguish":"نص: صراخ المظلوم ومحبة الأعداء. استنتاج: وظيفة اللعنات. رأي: استخدامها في العبادة اليوم.","conclusion":"نسلّم الانتقام لله ولا نمارسه.","code":"ROM","ch":12,"from":19,"to":19,"keywords":"مزامير لعنات انتقام أعداء"},{"id":"a35","cat":"شبهات حول الكتاب المقدس","topic":"تعدد الأديان","title":"طريق واحد وسط أديان كثيرة؟","question":"أليس ادعاء طريق واحد للخلاص تعصبًا ضد أتباع أديان أخرى؟","textSays":"يسوع قدّم نفسه الطريق والحق والحياة، والرسل أعلنوا الخلاص باسمه.","answer":"احترام الأشخاص واجب، واختلاف المعتقدات حقيقة لا تُلغى بالمجاملة. كل دين تقريبًا يحمل ادعاءات حصرية في جوهره. المسيحي يشهد بما يؤمن به بلطف ودون إكراه، ويترك الدينونة لله، ويخدم جاره أيًا كان معتقده.","distinguish":"نص: ادعاء يسوع والرسل. استنتاج: معنى الحصرية. رأي: مصير أفراد بعينهم.","conclusion":"نشهد للحق بمحبة ودون إكراه.","code":"JHN","ch":14,"from":6,"to":6,"keywords":"أديان طريق واحد تعصب"},{"id":"a36","cat":"شبهات حول الكتاب المقدس","topic":"الخلاص","title":"من لم يسمع بالإنجيل؟","question":"ماذا عن من عاش ومات دون أن يسمع عن المسيح؟","textSays":"الكتاب يعلن أن الله عادل ورحيم، وأن الخليقة والضمير يشهدان، والدينونة بحسب النور المعطى.","answer":"لا نملك قائمة أسماء ولا نحكم على مصير أفراد. آراء المؤمنين تختلف في كيفية عمل نعمة الله خارج السماع الصريح، لكنهم يتفقون أن الخلاص بالمسيح وأن الله لا يظلم أحدًا. هذا يدفعنا للكرازة لا للامبالاة، وللتواضع لا للجزم بما لم يُعلن.","distinguish":"نص: عدل الله وشهادة الضمير. استنتاج: دينونة بحسب النور. رأي: آلية النعمة لمن لم يسمع.","conclusion":"نثق بعدل الله ورحمته ونكرز بمحبة.","code":"ROM","ch":2,"from":14,"to":15,"keywords":"لم يسمع إنجيل مصير ضمير"},{"id":"a37","cat":"دفاعيات","topic":"وجود الله","title":"هل لوجود الله دليل؟","question":"هل الإيمان بالله قفزة بلا عقل، أم توجد أسباب معقولة؟","textSays":"الكتاب يبدأ بالله الخالق ويقدّم الخليقة شاهدة على قدرته وطبيعته.","answer":"حجج متعددة تتكامل: بداية الكون وسببها، ضبط قوانينه للحياة، وجود وعي وأخلاق ومعنى. أي حجة وحدها قد تُناقش، لكن اجتماعها يجعل الإيمان موقفًا عقلانيًا لا هروبًا من التفكير. الإيمان المسيحي لا يقف عند خالق مجهول، بل يتعرف عليه في المسيح.","distinguish":"نص: الخليقة تشهد. استنتاج: حجج فلسفية وعلمية. رأي: قوة كل حجة منفردة.","conclusion":"العقل يقود للسؤال، والمسيح يقدّم الجواب.","code":"ROM","ch":1,"from":20,"to":20,"keywords":"وجود الله دليل خالق"},{"id":"a38","cat":"دفاعيات","topic":"وجود الله","title":"السبب الأول والكون","question":"إن كان لكل شيء سبب، فمن خلق الله؟","textSays":"الكتاب يقدّم الله أزليًا غير مخلوق، مصدر كل موجود.","answer":"حجة السبب لا تقول إن لكل شيء سببًا، بل إن ما يبدأ يحتاج سببًا. الكون بدأ وتغيّر، فيحتاج تفسيرًا خارج سلسلة الحوادث. الله في الإيمان ليس حلقة أولى داخل السلسلة، بل أساسها الأزلي. سؤال من خلق الله يفترض أنه مخلوق، وهو ما لا يقوله الإيمان.","distinguish":"نص: أزلية الله. استنتاج: مبدأ السببية. رأي: نماذج بداية الكون.","conclusion":"الله ليس جزءًا من الخليقة بل خالقها.","code":"PSA","ch":90,"from":2,"to":2,"keywords":"سبب أول من خلق الله كون"},{"id":"a39","cat":"دفاعيات","topic":"وجود الله","title":"الضبط الدقيق للحياة","question":"هل قوانين الكون المضبوطة للحياة صدفة؟","textSays":"المزامير ترى في السماوات إعلانًا لمجد الله وعمل يديه.","answer":"ثوابت فيزيائية كثيرة لو تغيرت قليلًا لاستحالت الحياة كما نعرفها. تفسيرات متنافسة: صدفة، أكوان متعددة، تصميم. الضبط لا يثبت وحده كل العقيدة، لكنه يجعل التصميم تفسيرًا معقولًا يستحق النظر لا السخرية.","distinguish":"نص: مجد الله في الخليقة. استنتاج: قراءة الضبط. رأي: تفسيرات كونية بديلة.","conclusion":"نظام الكون يدعو للتأمل لا للصدفة العمياء.","code":"PSA","ch":19,"from":1,"to":1,"keywords":"ضبط دقيق تصميم كون"},{"id":"a40","cat":"دفاعيات","topic":"الأخلاق","title":"من أين تأتي الأخلاق؟","question":"إن لم يوجد الله، أليست الأخلاق مجرد ذوق وتطور؟","textSays":"الإنسان مخلوق على صورة الله، والضمير يشهد لقانون مكتوب في القلب.","answer":"نعرف أن تعذيب الأبرياء خطأ لا مجرد غير مفيد. الأخلاق الموضوعية تحتاج أساسًا أعمق من التفضيل الشخصي، والإيمان يقدّمه في طبيعة الله الصالحة. غير المؤمنين يمارسون الخير حقيقة، والسؤال عن أساس الحكم لا عن أخلاق أشخاص.","distinguish":"نص: صورة الله والضمير. استنتاج: أساس القيم. رأي: نظريات أخلاقية منافسة.","conclusion":"الخير حقيقي لأن مصدره حقيقي.","code":"ROM","ch":2,"from":15,"to":15,"keywords":"أخلاق ضمير موضوعية"},{"id":"a41","cat":"دفاعيات","topic":"موثوقية النصوص","title":"موثوقية المخطوطات","question":"هل نملك نص العهد الجديد كما كُتب أصلًا؟","textSays":"الرسائل والأناجيل انتشرت مبكرًا واقتُبست وتُرجمت وحُفظت في كنائس متعددة.","answer":"آلاف المخطوطات اليونانية والترجمات والاقتباسات تجعل العهد الجديد من أفضل النصوص القديمة توثيقًا بالمقارنة. الفروق موجودة ومعلنة في الطبعات النقدية، وأغلبها لا يمس عقيدة. الثقة هنا تاريخية قابلة للفحص، لا ادعاء أن كل ناسخ معصوم.","distinguish":"نص: انتشار الشهادة مبكرًا. استنتاج: نقد نصي مقارن. رأي: قراءات مخطوطية بعينها.","conclusion":"نص محفوظ بكثرة الشهود لا بنسخة وحيدة.","code":"2PE","ch":1,"from":16,"to":16,"keywords":"مخطوطات موثوقية عهد جديد"},{"id":"a42","cat":"دفاعيات","topic":"موثوقية النصوص","title":"هل كتّاب الأناجيل شهود عيان؟","question":"كُتبت الأناجيل بعد عقود، فهل هي ذكريات موثوقة أم أساطير نامية؟","textSays":"لوقا يصرّح أنه تتبع كل شيء بتدقيق من شهود عيان وخدام للكلمة.","answer":"عقود قليلة في ثقافة شفوية حافظة، مع شهود أحياء يمكن مساءلتهم، زمن قصير لنشأة أسطورة تمحو الذاكرة. تفاصيل محرجة وأسماء وأماكن محددة تدعم القرب من الأحداث. التأريخ الدقيق لكل إنجيل موضع بحث، لكنه ضمن جيل الشهود لا بعد قرون.","distinguish":"نص: منهج لوقا المعلن. استنتاج: ذاكرة جماعية مبكرة. رأي: سنة كتابة كل إنجيل.","conclusion":"شهادة قريبة من الحدث لا أسطورة بعيدة.","code":"LUK","ch":1,"from":2,"to":3,"keywords":"شهود عيان أناجيل تاريخ"},{"id":"a43","cat":"دفاعيات","topic":"القيامة تاريخيًا","title":"القيامة: ما الدليل التاريخي؟","question":"هل توجد أسباب تاريخية لتصديق قيامة يسوع؟","textSays":"بولس يسلّم تقليدًا مبكرًا: مات ودُفن وقام وظهر، ويذكر شهودًا كثيرين.","answer":"حقائق يقر بها باحثون كثيرون: صلب يسوع، إيمان التلاميذ المبكر بظهوراته، تحول بولس ويعقوب، وقبر فارغ في روايات متعددة. تفسيرات بديلة كالسرقة والهلوسة تواجه صعوبات في تفسير اجتماعها. الإيمان لا يلغي الفحص التاريخي بل يدعو إليه.","distinguish":"نص: تقليد مبكر وشهود. استنتاج: أفضل تفسير للوقائع. رأي: وزن كل دليل.","conclusion":"القيامة ادعاء تاريخي قابل للبحث.","code":"1CO","ch":15,"from":5,"to":6,"keywords":"قيامة تاريخ دليل شهود"},{"id":"a44","cat":"دفاعيات","topic":"القيامة تاريخيًا","title":"القبر الفارغ والظهورات","question":"ألا تكفي الهلوسة أو سرقة الجسد لتفسير القيامة؟","textSays":"الروايات تجمع قبرًا فارغًا وظهورات لأفراد وجماعات في أوقات وأماكن مختلفة.","answer":"الهلوسة فردية عادة ولا تفرغ قبرًا، والسرقة لا تفسر ظهورات وتحول خائفين لشهود مستعدين للألم. كل تفسير بديل يشرح جزءًا ويعجز عن الكل. القيامة تفسير واحد يجمع الوقائع، وإن بقيت معجزة تتجاوز المعتاد.","distinguish":"نص: قبر وظهورات. استنتاج: مقارنة التفسيرات. رأي: تفاصيل كل ظهور.","conclusion":"تفسير واحد يجمع ما تفرقه البدائل.","code":"MAT","ch":28,"from":6,"to":6,"keywords":"قبر فارغ ظهورات هلوسة"},{"id":"a45","cat":"دفاعيات","topic":"القيامة تاريخيًا","title":"تحول التلاميذ وبولس","question":"لماذا تغيّر خائفون ومضطهِد إلى شهود؟","textSays":"أعمال الرسل يروي جرأة التلاميذ بعد القيامة، وبولس يروي لقاءه بالمسيح القائم.","answer":"الناس قد يموتون لأجل كذبة صدّقوها، لكن التلاميذ كانوا في موقع معرفة إن اختلقوا القصة. تحول بولس المضطهِد ويعقوب الشاك يحتاج تفسيرًا. الشهادة المكلفة لا تثبت وحدها، لكنها قرينة صدق قوية ضمن الصورة الكاملة.","distinguish":"نص: تحول الشهود. استنتاج: صدق الادعاء. رأي: دوافع كل شخص.","conclusion":"من اختبروا القائم لم يعودوا كما كانوا.","code":"ACT","ch":4,"from":20,"to":20,"keywords":"تلاميذ بولس تحول شهادة"},{"id":"a46","cat":"دفاعيات","topic":"النبوات","title":"النبوات المسيانية","question":"هل تحققت نبوات قديمة في يسوع فعلًا؟","textSays":"العهد الجديد يربط ميلاد يسوع وخدمته وموته وقيامته بنصوص سابقة.","answer":"نصوص عن بيت لحم والعبد المتألم والمزامير تُقرأ في سياقها أولًا ثم في اكتمالها بالمسيح. بعض التطبيقات نمطية لا تنبؤ مباشر، والأمانة تميز بينهما. اجتماع خطوط كثيرة عبر قرون في شخص واحد قرينة تستحق التأمل.","distinguish":"نص: وعود ونماذج سابقة. استنتاج: اكتمالها في يسوع. رأي: كل تطبيق بعينه.","conclusion":"المسيح مفتاح قراءة الوعد كله.","code":"LUK","ch":24,"from":27,"to":27,"keywords":"نبوات مسيانية بيت لحم عبد متألم"},{"id":"a47","cat":"دفاعيات","topic":"المعجزات","title":"إمكان المعجزات","question":"هل يمنع العلم الإيمان بالمعجزات؟","textSays":"الكتاب يقدّم الله حرًا فوق قوانين خلقها، والمعجزة علامة لا خرق عبثي.","answer":"العلم يصف انتظام الطبيعة ولا يستطيع بمنهجه نفي فعل إلهي استثنائي. السؤال فلسفي: هل الواقع مغلق ماديًا فقط؟ إن وُجد خالق فالمعجزة ممكنة. نفحص كل ادعاء ولا نصدق كل قصة، ومركزنا قيامة المسيح.","distinguish":"نص: سلطان الله. استنتاج: حدود المنهج العلمي. رأي: روايات معجزات معاصرة.","conclusion":"العلم يصف المعتاد ولا يحبس الخالق.","code":"JER","ch":32,"from":17,"to":17,"keywords":"معجزات علم إمكان"},{"id":"a48","cat":"دفاعيات","topic":"حرية الإنسان","title":"حرية الإنسان وسيادة الله","question":"إن كان الله يعرف ويقدر كل شيء، فهل الإنسان حر ومسؤول؟","textSays":"الكتاب يجمع سيادة الله ومسؤولية الإنسان ودعوته للتوبة والاختيار.","answer":"معرفة الله المسبقة لا تعني إكراهًا، كما أن معرفتي بشروق الشمس لا تصنعه. مدارس لاهوتية تختلف في صياغة العلاقة بين الاختيار والنعمة، لكنها تتفق أن الإنسان مسؤول وأن الخلاص نعمة. لا نحوّل السر لعذر للخطية أو لليأس.","distinguish":"نص: سيادة ومسؤولية معًا. استنتاج: علاقة المعرفة بالحرية. رأي: صياغات كالفينية وأرمينية وغيرها.","conclusion":"الله سيد، والإنسان مسؤول، والنعمة تدعو.","code":"DEU","ch":30,"from":19,"to":19,"keywords":"حرية سيادة قدر اختيار"},{"id":"a49","cat":"دفاعيات","topic":"العلم والإيمان","title":"العلم والإيمان: صراع؟","question":"هل يجب على المؤمن رفض العلم الحديث؟","textSays":"الكتاب يدعو لملاحظة الخليقة وحكمتها، والإنسان مكلف بدراسة الأرض ورعايتها.","answer":"تاريخ العلم مليء بمؤمنين أسسوا فروعًا علمية، والصراع غالبًا بين تأويلات لا بين مختبر وإيمان بذاتهما. العلم يجيب كيف، والإيمان يجيب لماذا ومن. حين يتعارض فهم مؤقت لأحدهما نراجع فهمنا بتواضع.","distinguish":"نص: دعوة للحكمة والرعاية. استنتاج: تكامل المجالات. رأي: نظريات علمية متغيرة.","conclusion":"الحق لا يخاف الحق.","code":"PRO","ch":25,"from":2,"to":2,"keywords":"علم إيمان صراع"},{"id":"a50","cat":"دفاعيات","topic":"معنى الحياة","title":"معنى الحياة والموت","question":"إن كنا نموت جميعًا، فما معنى الحياة والعمل والحب؟","textSays":"الجامعة يواجه عبث الحياة دون الله، والمسيح يعد بحياة أبدية وقيامة.","answer":"الإيمان لا ينكر الموت ولا يجمل الألم، بل يعلن أن الموت ليس الكلمة الأخيرة. المعنى يُعطى من الخالق ويُعاش في محبة وخدمة وعدل. من دون أبدية تبقى قيم كثيرة حقيقية جزئيًا، لكن رجاء القيامة يعطيها اكتمالًا.","distinguish":"نص: موت وقيامة ورجاء. استنتاج: أساس المعنى. رأي: فلسفات معنى بديلة.","conclusion":"الحياة لها معنى لأن لها خالقًا ومصيرًا.","code":"JHN","ch":11,"from":25,"to":25,"keywords":"معنى حياة موت أبدية"},{"id":"a51","cat":"دفاعيات","topic":"الأخلاق","title":"الضمير والذنب","question":"لماذا نشعر بالذنب، وهل هو مجرد تربية اجتماعية؟","textSays":"الضمير يشهد لمعرفة الخير والشر، والكتاب يقدّم غفرانًا يطهر الضمير لا يكبته.","answer":"التربية تشكل الضمير لكنها لا تفسر وحدها إحساسنا بوجوب أخلاقي يتجاوز العادة. الذنب الحقيقي يحتاج اعترافًا وغفرانًا وإصلاحًا، لا إنكارًا ولا جلد ذات. في المسيح راحة للضمير ومسؤولية جديدة معًا.","distinguish":"نص: ضمير وغفران. استنتاج: مصدر الوجوب. رأي: تشكيل الضمير ثقافيًا.","conclusion":"الغفران يحرر الضمير ولا يخدره.","code":"HEB","ch":9,"from":14,"to":14,"keywords":"ضمير ذنب غفران"},{"id":"a52","cat":"دفاعيات","topic":"الألم والشر","title":"الشر حجة ضد وجود الله؟","question":"وجود شر فظيع أليس دليلًا أن الله غير موجود أو غير صالح؟","textSays":"الكتاب يعترف بفظاعة الشر ولا يسميه خيرًا، ويعلن دينونة وخلاصًا وقيامة.","answer":"المشكلة حقيقية عاطفيًا وفلسفيًا ولا تُحل بجملة سريعة. حرية الإنسان وفساد الخليقة وتأجيل الدينونة عناصر جواب جزئي، والصليب والقيامة قلب الجواب المسيحي: الله دخل الألم وسيهزم الشر. إن لم يوجد الله يبقى الشر مؤلمًا لكن بلا أساس موضوعي لتسميته شرًا مطلقًا.","distinguish":"نص: شر مدان وقيامة موعودة. استنتاج: عناصر تفسير. رأي: سبب كل مأساة.","conclusion":"لا نبرر الشر، بل نرجو هزيمته.","code":"REV","ch":21,"from":4,"to":4,"keywords":"شر وجود الله ألم"},{"id":"a53","cat":"دفاعيات","topic":"موثوقية النصوص","title":"هل وُجد يسوع تاريخيًا؟","question":"يُقال أحيانًا إن يسوع شخصية أسطورية لم توجد.","textSays":"الأناجيل ورسائل بولس المبكرة تشهد ليسوع وصلبه وقيامته ضمن جيل معاصريه.","answer":"مؤرخون غير مسيحيين قدامى ذكروا يسوع والمسيحيين وصلبه في عهد بيلاطس، وإن اختلفوا في تفسيره. إنكار وجوده موقف هامشي في البحث التاريخي. الخلاف الحقيقي حول هويته وقيامته لا حول وجوده أصلًا.","distinguish":"نص: شهادات مبكرة. استنتاج: إجماع تاريخي واسع. رأي: تفاصيل سيرته.","conclusion":"وجود يسوع تاريخ، وهويته سؤال الإيمان.","code":"ACT","ch":26,"from":26,"to":26,"keywords":"يسوع تاريخي وجود"},{"id":"a54","cat":"دفاعيات","topic":"الأخلاق","title":"حروب باسم الدين","question":"أليست الأديان سبب الحروب والعنف في العالم؟","textSays":"يسوع علّم محبة الأعداء ورفض أن تُبنى مملكته بالسيف.","answer":"أتباع أديان، ومنهم مسيحيون، ارتكبوا عنفًا يناقض تعليم المسيح ويستوجب توبة لا تبريرًا. أيديولوجيات غير دينية أيضًا قتلت ملايين. الحكم على الإيمان يكون بتعليم مؤسسه وثمار أتباعه الأوفياء، لا بجرائم من خانوه فقط.","distinguish":"نص: محبة الأعداء. استنتاج: مسؤولية الأتباع. رأي: أسباب حروب بعينها.","conclusion":"نحاكم العنف بتعليم المسيح لا نبرره به.","code":"JHN","ch":18,"from":36,"to":36,"keywords":"حروب دين عنف سيف"},{"id":"a55","cat":"دفاعيات","topic":"الاختبار","title":"تغيير الحياة والاختبار","question":"هل الاختبار الشخصي دليل كافٍ للإيمان؟","textSays":"الكتاب يربط الإيمان بثمر وتجديد حياة، ويحذر من مشاعر بلا حق.","answer":"تغيير الحياة قرينة مهمة لكنه ليس وحده برهانًا؛ أديان وأفكار كثيرة تغيّر أتباعها. الاختبار المسيحي يُفحص بالنص والثمر والجماعة والزمن. الإيمان الناضج يجمع عقلًا وقلبًا وسلوكًا، لا انفعالًا عابرًا.","distinguish":"نص: ثمر الروح وتجديد. استنتاج: قيمة الاختبار. رأي: تفسير تجربة بعينها.","conclusion":"اختبار يُفحص بالنص ويثمر في الحياة.","code":"GAL","ch":5,"from":22,"to":23,"keywords":"اختبار تغيير حياة ثمر"},{"id":"a56","cat":"أسئلة العقيدة المسيحية","topic":"الولادة الثانية","title":"ما الولادة الثانية؟","question":"هل الولادة الثانية مجرد تحسين أخلاقي أو انتماء كنسي؟","textSays":"يسوع قال لنيقوديموس إنه لا بد أن يولد الإنسان من فوق ليرى ملكوت الله.","answer":"الولادة الثانية عمل الروح القدس الذي يجدد القلب حين يتوب الإنسان ويؤمن بالمسيح، فتتغير علاقته بالله واتجاه حياته. ليست وراثة عائلية ولا طقسًا وحده ولا كمالًا فوريًا، بل بداية حياة جديدة تنمو بالتقديس.","distinguish":"نص: قول يسوع لنيقوديموس. استنتاج: طبيعة التجديد. رأي: وصف لحظة الاختبار عند كل شخص.","conclusion":"حياة جديدة تبدأ من فوق وتنمو كل يوم.","code":"JHN","ch":3,"from":3,"to":3,"keywords":"ولادة ثانية تجديد روح"},{"id":"a57","cat":"أسئلة العقيدة المسيحية","topic":"الخلاص","title":"التوبة والإيمان","question":"ما التوبة الحقيقية، وهل هي شرط للخلاص؟","textSays":"الكتاب يدعو للتوبة والإيمان بالإنجيل معًا، والتوبة رجوع عن الخطية إلى الله.","answer":"التوبة ليست مجرد ندم أو خوف من عقاب، بل تغيير فكر واتجاه يثمر إصلاحًا. الإيمان ثقة بالمسيح وتسليم له، لا مجرد موافقة عقلية. النعمة تسبقنا وتدعونا، واستجابتنا حقيقية ومسؤولة.","distinguish":"نص: دعوة للتوبة والإيمان. استنتاج: علاقتهما. رأي: ترتيب لحظي في اختبار كل شخص.","conclusion":"نرجع عن الخطية ونثق بالمسيح.","code":"MRK","ch":1,"from":15,"to":15,"keywords":"توبة إيمان خلاص"},{"id":"a58","cat":"أسئلة العقيدة المسيحية","topic":"الخلاص","title":"يقين الخلاص","question":"هل يستطيع المؤمن أن يعرف أنه مخلَّص؟","textSays":"يوحنا كتب ليعرف المؤمنون أن لهم حياة أبدية، والروح يشهد لأرواحنا أننا أولاد الله.","answer":"اليقين يقوم على وعد الله وعمل المسيح وشهادة الروح وثمر الحياة، لا على قوة المشاعر وحدها. الشك العابر لا يعني ضياع الخلاص، والاتكال الكسول بلا ثمر يستدعي فحص النفس. نطمئن الخائف ونوقظ المستهتر معًا.","distinguish":"نص: وعد وشهادة الروح. استنتاج: أسس اليقين. رأي: درجة شعور كل مؤمن.","conclusion":"يقيننا في وعد الله لا في تقلب مشاعرنا.","code":"1JN","ch":5,"from":13,"to":13,"keywords":"يقين خلاص حياة أبدية"},{"id":"a59","cat":"أسئلة العقيدة المسيحية","topic":"الخلاص","title":"هل يُفقد الخلاص؟","question":"إن آمن شخص ثم ارتد، هل كان مخلَّصًا وفقد خلاصه؟","textSays":"الكتاب يحذر من الارتداد ويدعو للثبات، ويعد أن من يأتي للمسيح لا يُطرح خارجًا.","answer":"مدارس إنجيلية تختلف: ثبات القديسين وحفظ الله، أو إمكان سقوط حقيقي. مرجعيتنا تؤكد حفظ الله لخاصته ومسؤولية المؤمن أن يثبت ويثمر، والتحذيرات وسيلة حفظ لا لعبة تخويف. لا نحكم على مصير فرد بعينه.","distinguish":"نص: وعود حفظ وتحذيرات ثبات. استنتاج: علاقة الحفظ بالمسؤولية. رأي: صياغة المدارس المختلفة.","conclusion":"الله يحفظ، والمؤمن يثبت ويثمر.","code":"JHN","ch":6,"from":37,"to":37,"keywords":"فقدان خلاص ثبات ارتداد"},{"id":"a60","cat":"أسئلة العقيدة المسيحية","topic":"المعمودية","title":"معنى المعمودية بالتغطيس","question":"لماذا التغطيس، وهل المعمودية تخلّص؟","textSays":"المعمودية في العهد الجديد ترتبط بالإيمان وترمز للدفن والقيامة مع المسيح.","answer":"التغطيس يصوّر الموت عن الحياة القديمة والقيامة لحياة جديدة، وهو طاعة وشهادة علنية. الخلاص بالنعمة بالإيمان، والمعمودية ثمر واعتراف لا ثمن. تأخيرها بلا سبب يضعف الشهادة، وتقديمها بلا إيمان يفرغها من معناها.","distinguish":"نص: دفن وقيامة مع المسيح. استنتاج: رمزية التغطيس. رأي: تفاصيل ممارسة كنسية.","conclusion":"نُدفن مع المسيح ونقوم لحياة جديدة.","code":"ROM","ch":6,"from":4,"to":4,"keywords":"معمودية تغطيس دفن قيامة"},{"id":"a61","cat":"أسئلة العقيدة المسيحية","topic":"العشاء الرباني","title":"ما العشاء الرباني؟","question":"هل الخبز والكأس جسد المسيح حرفيًا أم ذكرى؟","textSays":"يسوع أسس العشاء ليلة تسليمه وقال اصنعوا هذا لذكري، وبولس يربطه بإعلان موت الرب وشركة الجسد.","answer":"المعمدانية تراه فريضة تذكارية وشركة روحية حقيقية بالمسيح وبجسده الكنيسة، لا ذبيحة تتكرر. كنائس أخرى تفهم الحضور بصور مختلفة ونحترم الخلاف. الاستعداد بفحص النفس والمصالحة جزء من إكرام المائدة.","distinguish":"نص: تأسيس يسوع وتعليم بولس. استنتاج: معنى الشركة. رأي: طبيعة الحضور عند الكنائس.","conclusion":"مائدة ذكرى وشركة وفحص قلب.","code":"1CO","ch":11,"from":26,"to":26,"keywords":"عشاء رباني خبز كأس ذكرى"},{"id":"a62","cat":"أسئلة العقيدة المسيحية","topic":"الروح القدس","title":"من هو الروح القدس؟","question":"هل الروح القدس قوة أم شخص إلهي؟","textSays":"الكتاب ينسب للروح الكلام والحزن والتعليم والشفاعة، ويذكره مع الآب والابن في المعمودية والبركة.","answer":"الروح القدس شخص إلهي كامل، لا طاقة مجهولة ولا مجرد تأثير. يسكن المؤمن ويقدسه ويعزيه ويرشده ويمنح مواهب للخدمة. اختبار الروح يُفحص بثمره وموافقته للكلمة، لا بالانفعال وحده.","distinguish":"نص: أعمال الروح الشخصية. استنتاج: لاهوته. رأي: وصف اختبارات معاصرة.","conclusion":"الروح شخص إلهي يسكن ويقدس ويقود.","code":"JHN","ch":14,"from":26,"to":26,"keywords":"روح قدس شخص لاهوت"},{"id":"a63","cat":"أسئلة العقيدة المسيحية","topic":"الروح القدس","title":"مواهب الروح القدس","question":"ما المواهب، وهل ما زالت تعمل اليوم؟","textSays":"بولس يعدد مواهب لبنيان الكنيسة ويشدد أن المحبة أعظم وأن كل شيء ليكن بلياقة وترتيب.","answer":"المواهب عطايا خدمة لا أوسمة مكانة، وتتنوع بين تعليم ورحمة وقيادة وعطاء وشفاء ونبوة وغيرها. المؤمنون يختلفون في استمرار بعض المواهب الخارقة بصورتها الأولى. معيارنا: بنيان الكنيسة ومحبة وترتيب وموافقة الكلمة.","distinguish":"نص: مواهب للبنيان ومحبة. استنتاج: غايتها. رأي: استمرارية مواهب بعينها.","conclusion":"الموهبة للخدمة لا للاستعراض.","code":"1CO","ch":12,"from":7,"to":7,"keywords":"مواهب روح بنيان"},{"id":"a64","cat":"أسئلة العقيدة المسيحية","topic":"الروح القدس","title":"التكلم بألسنة","question":"هل الألسنة علامة لازمة للامتلاء بالروح؟","textSays":"في أعمال الرسل ظهرت الألسنة في مناسبات، وبولس ينظمها ويقدم النبوة المفهومة لبنيان الجماعة.","answer":"لا يجعل الكتاب الألسنة شرط خلاص أو علامة وحيدة للامتلاء؛ الثمر والمحبة والطاعة علامات أعمق. كنائس تختلف في ممارستها اليوم. أي ممارسة يجب أن تكون بترتيب وترجمة وبنيان، لا فوضى أو ضغط على المؤمنين.","distinguish":"نص: تنظيم بولس للألسنة. استنتاج: ليست شرطًا عامًا. رأي: صورتها المعاصرة.","conclusion":"الامتلاء يظهر في الثمر قبل الظواهر.","code":"1CO","ch":14,"from":12,"to":12,"keywords":"ألسنة امتلاء روح"},{"id":"a65","cat":"أسئلة العقيدة المسيحية","topic":"الكنيسة","title":"ما الكنيسة؟","question":"هل الكنيسة مبنى ومؤسسة أم جماعة مؤمنين؟","textSays":"الكتاب يسمي الكنيسة جسد المسيح وبيت الله وجماعة المدعوين، تجتمع للعبادة والتعليم والشركة والخدمة.","answer":"المبنى أداة لا جوهر. الكنيسة المحلية جماعة مؤمنين معمدين متعاهدين تحت كلمة الله، والكنيسة الجامعة كل المؤمنين عبر الزمان. العضوية والانضباط والخدمة تحفظ الجماعة من الفردية والفوضى، والمحبة تحفظها من الجمود.","distinguish":"نص: جسد المسيح وجماعته. استنتاج: محلية وجامعة. رأي: أشكال تنظيمية.","conclusion":"الكنيسة ناس المسيح لا حجارة المبنى.","code":"EPH","ch":1,"from":22,"to":23,"keywords":"كنيسة جسد مسيح جماعة"},{"id":"a66","cat":"أسئلة العقيدة المسيحية","topic":"الكنيسة","title":"الرعاة والشيوخ والشمامسة","question":"من يقود الكنيسة، وما حدود السلطة؟","textSays":"العهد الجديد يذكر رعاة وشيوخًا وأساقفة وشمامسة بمواصفات أخلاقية وخدمة تعليم ورعاية.","answer":"القيادة خدمة ومساءلة لا تسلط؛ الراعي يعلّم ويرعى، والشمامسة يخدمون الاحتياجات العملية، والجماعة تشارك وتميز. تختلف النظم الكنسية، لكن النزاهة والتواضع وحماية الضعفاء غير قابلة للتفاوض.","distinguish":"نص: مواصفات القادة وخدمتهم. استنتاج: توزيع الأدوار. رأي: نظام الحكم الكنسي.","conclusion":"القيادة في الكنيسة خدمة بمساءلة.","code":"1PE","ch":5,"from":2,"to":3,"keywords":"رعاة شيوخ شمامسة قيادة"},{"id":"a67","cat":"أسئلة العقيدة المسيحية","topic":"العبادة","title":"يوم الأحد والعبادة","question":"لماذا يجتمع المؤمنون الأحد، وهل السبت ملزم؟","textSays":"القيامة حدثت أول الأسبوع، والكنيسة الأولى اجتمعت وكسرت الخبز، وبولس يحذر من إدانة في أيام.","answer":"الأحد تذكار القيامة وعادة رسولية، لا ناموس جديد بثقل السبت. الراحة والعبادة والاجتماع مقاصد ثابتة، والتفاصيل الشكلية تختلف. لا نحوّل اليوم لامتحان بر، ولا نهمل اجتماع الجماعة.","distinguish":"نص: قيامة واجتماع مبكر. استنتاج: معنى الأحد. رأي: إلزامية تفاصيل اليوم.","conclusion":"نجتمع فرحًا بالقيامة لا خوفًا من ناموس.","code":"HEB","ch":10,"from":25,"to":25,"keywords":"أحد سبت عبادة اجتماع"},{"id":"a68","cat":"أسئلة العقيدة المسيحية","topic":"الحياة المسيحية","title":"الصلاة والصوم","question":"هل الصلاة تغيّر الله، وهل الصوم واجب؟","textSays":"يسوع علّم الصلاة بثقة الآب، ومارس الصوم وعلّمه بلا رياء، والرسائل تدعو للصلاة بلا انقطاع.","answer":"الصلاة شركة وطلب وتسليم، لا تقنية لإجبار الله. الله يعمل غالبًا بوسائل تشمل صلواتنا. الصوم تدريب روحي وتضامن وتركيز، لا ثمن لاستجابة ولا استعراض تقوى، ويراعى فيه صحة الجسد.","distinguish":"نص: تعليم يسوع والرسل. استنتاج: علاقة الصلاة بعمل الله. رأي: أوقات وأشكال الصوم.","conclusion":"نصلي كأبناء ونصوم بلا رياء.","code":"MAT","ch":6,"from":6,"to":6,"keywords":"صلاة صوم استجابة"},{"id":"a69","cat":"أسئلة العقيدة المسيحية","topic":"الحياة المسيحية","title":"العطاء والعشور","question":"هل العشر ملزم للمؤمن اليوم؟","textSays":"العهد القديم نظم العشر، والعهد الجديد يدعو لعطاء سخي فرح بحسب الطاقة ومحبة المحتاج.","answer":"المبدأ ثابت: الله مالك الكل والعطاء عبادة وشراكة. إلزامية نسبة العشر بصورتها الناموسية موضع خلاف، لكن البخل لا يليق بالنعمة. العطاء بسرية وشفافية كنسية وحكمة نحو الفقراء والخدمة.","distinguish":"نص: عطاء فرح وسخي. استنتاج: مبدأ الوكالة. رأي: نسبة ملزمة بعينها.","conclusion":"نعطي فرحين لأننا أخذنا نعمة.","code":"2CO","ch":9,"from":7,"to":7,"keywords":"عطاء عشور مال"},{"id":"a70","cat":"أسئلة العقيدة المسيحية","topic":"العائلة","title":"الزواج والعائلة المسيحية","question":"ما صورة الزواج والعائلة في الإيمان؟","textSays":"الزواج عهد محبة وأمانة، والأولاد أمانة تربية بمحبة وتأديب بلا إغاظة.","answer":"العائلة كنيسة صغيرة للصلاة والغفران والضيافة، لا واجهة كمال. العنف والإهمال خطية، وطلب المشورة قوة لا عار. العازب أيضًا كامل الكرامة والخدمة، فالزواج عطية لا شرط قيمة.","distinguish":"نص: عهد وتربية بمحبة. استنتاج: حياة عائلية عملية. رأي: أساليب تربية تفصيلية.","conclusion":"بيت يغفر ويصلي ويستضيف.","code":"EPH","ch":6,"from":4,"to":4,"keywords":"زواج عائلة أولاد تربية"},{"id":"a71","cat":"أسئلة العقيدة المسيحية","topic":"الأخرويات","title":"المجيء الثاني","question":"هل سيعود المسيح، وكيف نستعد دون هلع؟","textSays":"يسوع وعد بالرجوع، والرسل دعوا للسهر والعمل والأمانة لا لتحديد مواعيد.","answer":"المجيء الثاني عقيدة رجاء ودينونة واكتمال، وتوقيته مجهول. تحديد التواريخ خالف تحذير يسوع مرارًا. الاستعداد الحقيقي قداسة وخدمة ومحبة اليوم، لا انسحاب من العالم ولا هلع من الأخبار.","distinguish":"نص: وعد الرجوع وجهل التوقيت. استنتاج: معنى السهر. رأي: تسلسل أحداث أخيرة.","conclusion":"ننتظر بعمل وأمانة لا بهلع.","code":"MAT","ch":24,"from":36,"to":36,"keywords":"مجيء ثاني رجوع مسيح"},{"id":"a72","cat":"أسئلة العقيدة المسيحية","topic":"الأخرويات","title":"الاختطاف والضيقة","question":"ما الاختطاف، وهل يحدث قبل الضيقة أم بعدها؟","textSays":"بولس يتكلم عن قيامة الأموات واختطاف الأحياء للقاء الرب، والرؤيا تصور ضيقًا وانتصارًا.","answer":"المؤمنون الإنجيليون يختلفون في ترتيب الأحداث: قبل الضيقة أو وسطها أو بعدها أو قراءات تاريخية. الثابت: المسيح يعود ويقيم الأموات ويدين ويجدد الخليقة. لا نجعل جدولًا اجتهاديًا شرط شركة، ولا نهمل الرجاء.","distinguish":"نص: لقاء الرب وقيامة. استنتاج: ترتيب الأحداث. رأي: توقيت الاختطاف.","conclusion":"الثابت رجوعه، والجدول اجتهاد.","code":"1TH","ch":4,"from":16,"to":17,"keywords":"اختطاف ضيقة أخرويات"},{"id":"a73","cat":"أسئلة العقيدة المسيحية","topic":"الأخرويات","title":"القيامة والدينونة الأخيرة","question":"ماذا يحدث بعد الموت وقبل الأبدية؟","textSays":"الكتاب يتكلم عن رقاد المؤمن مع المسيح، وقيامة عامة ودينونة عادلة وكتب تُفتح.","answer":"تفاصيل الحالة الوسطى وتسلسل الدينونة تُقرأ من نصوص متعددة وخلافات موجودة. الثابت: الموت ليس نهاية، والله عادل، والمسيح قاضٍ ومخلّص. هذا يدعو لليقظة والرحمة لا للفضول المرعب.","distinguish":"نص: قيامة ودينونة. استنتاج: تسلسل الأحداث. رأي: تفاصيل الحالة الوسطى.","conclusion":"بعد الموت لقاء وقيامة وعدل.","code":"HEB","ch":9,"from":27,"to":27,"keywords":"موت قيامة دينونة أبدية"},{"id":"a74","cat":"أسئلة العقيدة المسيحية","topic":"الأخرويات","title":"السماء والأبدية","question":"هل السماء مكان ممل من الغيوم والقيثارات؟","textSays":"الرؤيا تصور سماء جديدة وأرضًا جديدة ومدينة ومسكن الله مع الناس وشفاء الأمم.","answer":"الأبدية ليست هروبًا من الخليقة بل تجديدها: جسد قائم، علاقات شافية، عمل وعبادة بلا لعنة ولا موت. الصور رمزية جزئيًا لكن الرجاء حقيقي. ما نفعله اليوم بمحبة وعدل له صدى أبدي.","distinguish":"نص: خليقة جديدة ومسكن الله. استنتاج: طبيعة الحياة الأبدية. رأي: تفاصيل الصور الرمزية.","conclusion":"رجاؤنا عالم متجدد لا فراغ ممل.","code":"REV","ch":21,"from":3,"to":4,"keywords":"سماء أبدية أرض جديدة"},{"id":"a75","cat":"أسئلة العقيدة المسيحية","topic":"الملائكة والشياطين","title":"الملائكة والشياطين","question":"هل الملائكة والشياطين حقيقيون، وكيف نتعامل معهم؟","textSays":"الكتاب يقدّم ملائكة خدامًا لله ورسلًا، وشيطانًا مقاومًا مهزومًا بالصليب.","answer":"لا نعبد ملائكة ولا نهوس بالشياطين ولا ننسب كل مرض ومشكلة لروح شرير. المؤمن يقاوم الشر بالحق والصلاة والقداسة والجماعة، ويطلب مساعدة طبية ونفسية عند الحاجة. مركزنا المسيح المنتصر لا عالم الأرواح.","distinguish":"نص: ملائكة خدام وشيطان مهزوم. استنتاج: حدود التعامل. رأي: تفسير ظواهر بعينها.","conclusion":"نثبت في المسيح ولا نهوس بالظلمة.","code":"COL","ch":2,"from":15,"to":15,"keywords":"ملائكة شياطين شيطان"},{"id":"a76","cat":"أسئلة العقيدة المسيحية","topic":"الخطية والتقديس","title":"الخطية الأصلية","question":"هل يولد الإنسان خاطئًا، وما ذنب الأطفال؟","textSays":"الكتاب يربط موت الإنسان وفساده بسقوط آدم، ويعلن حاجة الجميع للنعمة.","answer":"الخطية الأصلية تعني طبيعة منحرفة وميلًا للشر وحاجة للتجديد، لا أن طفلًا ارتكب أفعالًا شخصية. صياغات الوراثة والذنب تختلف بين الكنائس. الثابت: لا أحد يخلّص نفسه، والمسيح آدم الأخير يهب حياة.","distinguish":"نص: سقوط وحاجة شاملة. استنتاج: طبيعة الإنسان. رأي: آلية انتقال الخطية.","conclusion":"حاجتنا شاملة ونعمة المسيح أشمل.","code":"ROM","ch":5,"from":12,"to":12,"keywords":"خطية أصلية آدم سقوط"},{"id":"a77","cat":"أسئلة العقيدة المسيحية","topic":"الخطية والتقديس","title":"التقديس والنمو","question":"هل يصل المؤمن لكمال بلا خطية في هذه الحياة؟","textSays":"الكتاب يدعو للقداسة والنمو ويعترف بصراع المؤمن واعترافه المستمر.","answer":"التقديس عمل الروح التدريجي: موت عن الخطية وحياة للبر، بوسائل كلمة وصلاة وجماعة وطاعة. ادعاء كمال مطلق يخالف خبرة الرسل ونصوص الاعتراف. لا يأس من السقوط ولا استسلام له.","distinguish":"نص: دعوة قداسة واعتراف. استنتاج: نمو تدريجي. رأي: إمكان كمال أرضي.","conclusion":"ننمو كل يوم ولا ندّعي الكمال.","code":"PHP","ch":3,"from":12,"to":12,"keywords":"تقديس نمو كمال خطية"},{"id":"a78","cat":"أسئلة العقيدة المسيحية","topic":"الناموس والنعمة","title":"الناموس والنعمة","question":"هل ألغى المسيح الناموس، فهل الوصايا بلا قيمة؟","textSays":"يسوع قال إنه جاء ليكمّل لا لينقض، وبولس يعلن أن المؤمن ليس تحت الناموس كوسيلة تبرير.","answer":"الناموس يكشف الخطية ويقود للمسيح، ووصاياه الأخلاقية تعكس طبيعة الله وتُقرأ في نور المحبة. الطقوس والذبائح اكتملت بالمسيح. النعمة لا تلغي القداسة بل تمكّنها من الداخل.","distinguish":"نص: إكمال المسيح وحرية النعمة. استنتاج: وظيفة الناموس. رأي: تطبيق وصايا بعينها اليوم.","conclusion":"النعمة تحررنا للطاعة لا منها.","code":"MAT","ch":5,"from":17,"to":17,"keywords":"ناموس نعمة وصايا"},{"id":"a79","cat":"أسئلة العقيدة المسيحية","topic":"الكنيسة","title":"كهنوت جميع المؤمنين","question":"هل يحتاج المؤمن وسيطًا بشريًا ليصل إلى الله؟","textSays":"الكتاب يعلن المسيح وسيطًا واحدًا، والمؤمنين كهنوتًا ملوكيًا يقدم ذبائح روحية.","answer":"لا كاهن بشري يحجب الله عن المؤمن؛ الصلاة والاعتراف لله مباشرة بالمسيح. هذا لا يلغي الرعاة والمعلمين والمشورة والاعتراف المتبادل للشفاء. حرية الوصول مسؤولية لا فوضى فردية.","distinguish":"نص: وساطة المسيح وكهنوت المؤمنين. استنتاج: دور الخدام. رأي: أشكال الاعتراف الكنسي.","conclusion":"لنا دخول مباشر بالآب في المسيح.","code":"1PE","ch":2,"from":9,"to":9,"keywords":"كهنوت مؤمنين وسيط"}];
+function myApoList(){try{return JSON.parse(localStorage.getItem(MY_APO_KEY)||"[]");}catch(e){return[];}}
+function allApologetics(){return APOLOGETICS.concat(myApoList());}
+function apoFilter(items,f){
+ f=f||{};const q=normF(f.q||"");
+ return (items||allApologetics()).filter(x=>{
+  if(f.cat&&x.cat!==f.cat)return false;
+  if(f.topic&&x.topic!==f.topic)return false;
+  if(f.mineOnly&&!x.mine)return false;
+  if(q&&!q.split(" ").every(w=>normF([x.title,x.cat,x.topic,x.question,x.textSays,x.answer,x.conclusion,x.keywords,x.ref].join(" ")).includes(w)))return false;
+  return true;});
+}
+function apoCopyText(x,verseText,ref){
+ return `${x.title}\nالتصنيف: ${x.cat} — ${x.topic}\n\nالسؤال / الشبهة:\n${x.question}\n\nما يقوله النص صراحة:\n${x.textSays}`+
+  (verseText?`\n«${verseText}» (${ref} — فاندايك حرفيًا)`:(ref?`\nالشاهد المرتبط: ${ref}`:""))+
+  `\n\nالرد / التوضيح:\n${x.answer}\n\nتمييز نص / استنتاج / رأي:\n${x.distinguish}\n\nخلاصة هادئة:\n${x.conclusion}\n\nمرجعية هذا القسم: الكتاب المقدس أولًا ثم العقائد المعمدانية الإنجيلية. مصادر للاستزادة بروابط خارجية في مكتبة المراجع: منيس عبد النور، الدكتور غالي، كلام، الكلمة.`;
+}
+function addMyApo(data){
+ const title=String(data.title||"").trim(),question=String(data.question||"").trim(),
+  answer=String(data.answer||"").trim();
+ if(!title||!question||!answer)throw new Error("اكتب عنوان السؤال ونصه وجوابك");
+ const mine=myApoList();
+ if(mine.some(y=>normF(y.title)===normF(title)&&normF(y.question)===normF(question)))
+  throw new Error("هذا السؤال محفوظ عندك من قبل");
+ const item={id:"ma"+Date.now(),mine:true,
+  cat:APO_CATS.includes(data.cat)?data.cat:APO_CATS[0],
+  topic:String(data.topic||"عام").trim()||"عام",title,question,
+  textSays:String(data.textSays||"").trim()||"يُستكمل من النص الكتابي بسياقه.",
+  answer,distinguish:String(data.distinguish||"").trim()||"نص صريح ما قاله الكتاب، واستنتاج ما يُبنى عليه، ورأي ما اختلف فيه المفسرون.",
+  conclusion:String(data.conclusion||"").trim()||"خلاصة هادئة محترمة دون إهانة أحد.",
+  ref:String(data.ref||"").trim(),code:String(data.code||"").trim().toUpperCase(),
+  ch:+data.ch||0,from:+data.from||0,to:+data.to||+data.from||0,
+  keywords:String(data.keywords||"").trim(),source:String(data.source||"").trim()};
+ mine.unshift(item);
+ if(!safeLocalSet(MY_APO_KEY,JSON.stringify(mine),"أسئلتك الدفاعية الخاصة"))
+  throw new Error("تعذّر حفظ السؤال محليًا؛ حرّر مساحة ثم أعد المحاولة");
+ return item;
+}
+function deleteMyApo(id){
+ const mine=myApoList().filter(x=>x.id!==id);
+ if(!safeLocalSet(MY_APO_KEY,JSON.stringify(mine),"أسئلتك الدفاعية الخاصة"))
+  throw new Error("تعذّر الحذف محليًا");
+ return mine.length;
+}
+function exportMyApo(){
+ const data={app:"sermon-assistant",kind:"my-apologetics",version:VERSION,
+  watermark:"Gado · S.R.S",items:myApoList()};
+ const a=document.createElement("a");
+ a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,1)],{type:"application/json"}));
+ a.download="أسئلتي-الدفاعية.json";document.body.appendChild(a);a.click();
+ setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},3000);
+ return data.items.length;
+}
+function importMyApoData(raw){
+ const inc=Array.isArray(raw)?raw:(raw&&Array.isArray(raw.items)?raw.items:null);
+ if(!inc)throw new Error("ملف غير صالح");
+ const mine=myApoList();let added=0,skipped=0;
+ for(const x of inc){
+  if(!x||!x.title||!x.question||!x.answer){skipped++;continue;}
+  const id=x.id||("ma"+Date.now()+"-"+added);
+  if(mine.some(y=>y.id===id||(normF(y.title)===normF(x.title)&&normF(y.question)===normF(x.question)))){skipped++;continue;}
+  mine.unshift({id,mine:true,cat:APO_CATS.includes(x.cat)?x.cat:APO_CATS[0],
+   topic:String(x.topic||"عام"),title:String(x.title),question:String(x.question),
+   textSays:String(x.textSays||""),answer:String(x.answer),
+   distinguish:String(x.distinguish||""),conclusion:String(x.conclusion||""),
+   ref:String(x.ref||""),code:String(x.code||"").toUpperCase(),ch:+x.ch||0,
+   from:+x.from||0,to:+x.to||+x.from||0,keywords:String(x.keywords||""),
+   source:String(x.source||"")});
+  added++;}
+ if(!safeLocalSet(MY_APO_KEY,JSON.stringify(mine),"أسئلتك الدفاعية الخاصة"))
+  throw new Error("تعذّر حفظ الأسئلة المستوردة محليًا");
+ return {added,skipped};
+}
+async function apoVerse(x){
+ if(x.code&&x.ch&&x.from){
+  await loadBooks();
+  const b=bookByCode(x.code),name=b?shortName(b):x.code;
+  const ref=`${name} ${x.ch}: ${verseRange(x.from,x.to||x.from)}`;
+  const vs=await versesOf(x.code,x.ch,x.from,x.to||x.from);
+  return {ref,verseText:vs.join(" ")};
+ }
+ return {ref:x.ref||"",verseText:""};
+}
+async function apoDetailScreen(x){
+ const {ref,verseText}=await apoVerse(x);
+ const html=card(`<span class="badge">${x.mine?"⭐ سؤالي · ":""}${E(x.cat)} — ${E(x.topic)}</span>
+ <h2>${E(x.title)}</h2>
+ <h3>السؤال / الشبهة</h3><p>${E(x.question)}</p>
+ <h3>ما يقوله النص صراحة</h3><p>${E(x.textSays)}</p>
+ ${verseText?`<p class="verse">«${E(verseText)}»</p>
+ <p class="mut">(${E(ref)}) — الآية حرفيًا من ترجمة فاندايك العربية من بيانات التطبيق.</p>`
+ :(ref?`<p class="mut">الشاهد المرتبط: ${E(ref)} — أضف رمز السفر والإصحاح والآية عند تحرير سؤالك لعرض الآية حرفيًا من فاندايك؛ لا اقتباس من الذاكرة.</p>`:"")}
+ <h3>الرد / التوضيح</h3><p>${E(x.answer)}</p>
+ <h3>تمييز نص / استنتاج / رأي</h3><p>${E(x.distinguish)}</p>
+ <h3>خلاصة هادئة</h3><p>${E(x.conclusion)}</p>
+ ${x.source?`<p class="mut"><b>المصدر:</b> ${E(x.source)}</p>`:""}
+ <p class="mut">مرجعية هذا القسم: الكتاب المقدس أولًا ثم العقائد المعمدانية الإنجيلية،
+ باحترام كامل لكل إنسان ودون إهانة أي دين أو شخص، ودون اختلاق شواهد أو وقائع.
+ للاستزادة: مصادر الدفاعيات بروابط خارجية في «مكتبة مراجع» (منيس عبد النور، الدكتور غالي، كلام، الكلمة).</p>
+ <button id="apoCopy">نسخ السؤال والجواب كاملًا</button>
+ ${x.mine?'<button id="apoDelete">🗑️ حذف سؤالي هذا</button>':""}
+ <p id="apoMsg" class="mut" aria-live="polite"></p>`);
+ return openScr("الشبهات والدفاعيات",html,root=>{
+  const msg=root.querySelector("#apoMsg");
+  root.querySelector("#apoCopy").onclick=async()=>{
+   const text=apoCopyText(x,verseText,ref);
+   try{await navigator.clipboard.writeText(text);msg.textContent="نُسخ السؤال والجواب بهيكله الكامل مع الآية.";}
+   catch(e){msg.textContent=text;}};
+  const del=root.querySelector("#apoDelete");
+  if(del)del.onclick=()=>{try{deleteMyApo(x.id);
+   msg.textContent="حُذف سؤالك من هذا الجهاز؛ ارجع لقائمة الأسئلة.";}
+   catch(e){msg.textContent="تعذّر الحذف: "+e.message;}};
+ },"apo:"+x.id+":"+Date.now());
+}
+function apoCategoryScreen(cat){
+ const items=apoFilter(allApologetics(),{cat});
+ const topics=[...new Set(items.map(x=>x.topic))];
+ const html=card(`<span class="badge">Gado · S.R.S</span>
+ <h2>${E(cat)}</h2>
+ <p class="mut">${items.length} سؤالًا في ${topics.length} موضوعًا. كل سؤال بشاشة مستقلة
+ بهيكل: السؤال، ما يقوله النص صراحة مع آية فاندايك حرفيًا، الرد، تمييز نص/استنتاج/رأي، وخلاصة هادئة.</p>
+ ${topics.map(t=>`<h3>${E(t)}</h3><div class="screen-menu">${
+   items.filter(x=>x.topic===t).map(x=>`<button class="filebtn" data-apo="${x.id}">${x.mine?"⭐":"🛡️"} ${E(x.title)}</button>`).join("")
+  }</div>`).join("")}`);
+ return openScr(cat,html,root=>{
+  root.querySelectorAll("[data-apo]").forEach(b=>b.onclick=()=>
+   apoDetailScreen(allApologetics().find(x=>x.id===b.dataset.apo)));
+ },"apo-cat:"+cat+":"+Date.now());
+}
+function apoAddScreen(){
+ const html=card(`<h2>أضف سؤالك الدفاعي الخاص</h2>
+ <p class="mut">سؤالك محفوظ على جهازك فقط ومميز بـ⭐، ولا يُنشر تلقائيًا.
+ اكتبه باحترام دون إهانة أي دين أو شخص، وميّز النص الصريح عن الاستنتاج والرأي،
+ ولا تقتبس آية من الذاكرة: أضف رمز سفرها وإصحاحها وآيتها لتظهر حرفيًا من فاندايك.</p>
+ <label>العنوان بالفصحى</label><input id="aaTitle" placeholder="مثال: هل تغيّر النص؟">
+ <label>التصنيف</label><select id="aaCat">${APO_CATS.map(c=>`<option>${c}</option>`).join("")}</select>
+ <label>الموضوع</label><input id="aaTopic" placeholder="مثال: التحريف والمخطوطات">
+ <label>السؤال / الشبهة</label><textarea id="aaQ" rows="3"></textarea>
+ <label>ما يقوله النص صراحة</label><textarea id="aaText" rows="3"></textarea>
+ <label>الرد / التوضيح</label><textarea id="aaAns" rows="5"></textarea>
+ <label>تمييز نص / استنتاج / رأي</label><textarea id="aaDist" rows="2"></textarea>
+ <label>خلاصة هادئة</label><textarea id="aaConc" rows="2"></textarea>
+ <label>المصدر (إن وجد)</label><input id="aaSource" placeholder="كتاب أو موقع أو محاضرة">
+ <label>الشاهد المرتبط نصًا</label><input id="aaRef" placeholder="مثال: يوحنا 14: 6">
+ <div class="row"><div><label>رمز السفر</label><input id="aaCode" placeholder="JHN" dir="ltr"></div>
+ <div><label>الإصحاح</label><input id="aaCh" type="number" min="1"></div></div>
+ <div class="row"><div><label>من آية</label><input id="aaFrom" type="number" min="1"></div>
+ <div><label>إلى آية</label><input id="aaTo" type="number" min="1"></div></div>
+ <label>كلمات مفتاحية للبحث</label><input id="aaKw" placeholder="كلمات مفصولة بمسافات">
+ <button class="primary" id="aaSave">حفظ سؤالي على هذا الجهاز</button>
+ <p id="aaMsg" class="mut" aria-live="polite"></p>`);
+ return openScr("أضف سؤالك الدفاعي",html,root=>{
+  const msg=root.querySelector("#aaMsg"),v=id=>root.querySelector(id).value;
+  root.querySelector("#aaSave").onclick=()=>{
+   try{const item=addMyApo({title:v("#aaTitle"),cat:v("#aaCat"),topic:v("#aaTopic"),
+     question:v("#aaQ"),textSays:v("#aaText"),answer:v("#aaAns"),
+     distinguish:v("#aaDist"),conclusion:v("#aaConc"),source:v("#aaSource"),
+     ref:v("#aaRef"),code:v("#aaCode"),ch:v("#aaCh"),from:v("#aaFrom"),to:v("#aaTo"),
+     keywords:v("#aaKw")});
+    msg.textContent=`حُفظ سؤالك «${item.title}» ⭐ على هذا الجهاز. ارجع لقائمة الأسئلة لتراه.`;}
+   catch(e){msg.textContent="تعذّر الحفظ: "+e.message;}};
+ },"apo-add:"+Date.now());
+}
+function apologeticsScreen(){
+ const items=allApologetics();
+ const topics=[...new Set(items.map(x=>x.topic))];
+ const html=card(`<div style="text-align:center"><span class="badge">Gado · S.R.S</span>
+ <h2>الشبهات والدفاعيات</h2></div>
+ <p class="mut">قسم كبير خاص بالشبهات الوهمية حول الكتاب المقدس والدفاعيات
+ والأسئلة المعروفة حول العقيدة المسيحية: <b>${items.length} سؤالًا</b> مصنفة،
+ كل جواب بهيكل واضح وآية حرفيًا من فاندايك وتمييز نص/استنتاج/رأي وخلاصة هادئة محترمة
+ دون إهانة أي دين أو شخص ودون اختلاق شواهد أو وقائع.
+ المرجعية: الكتاب المقدس أولًا ثم العقائد المعمدانية الإنجيلية.
+ أسئلتك ⭐ محفوظة على جهازك فقط وتشملها النسخة الاحتياطية الكاملة.</p>
+ <h3>الأقسام</h3><div class="screen-menu">
+ ${APO_CATS.map(c=>`<button class="filebtn" data-apo-cat="${E(c)}">🛡️ ${E(c)} — ${apoFilter(items,{cat:c}).length} سؤالًا</button>`).join("")}
+ </div>
+ <h3>بحث وتصفية في كل الأسئلة</h3>
+ <label>ابحث</label><input id="apoSearch" placeholder="مثال: تحريف، قيامة، ثالوث، معمودية، ألم">
+ <div class="row"><div><label>التصنيف</label><select id="apoCat">
+ <option value="">الكل</option>${APO_CATS.map(c=>`<option>${c}</option>`).join("")}</select></div>
+ <div><label>الموضوع</label><select id="apoTopic"><option value="">كل المواضيع</option>
+ ${topics.map(t=>`<option>${E(t)}</option>`).join("")}</select></div></div>
+ <label style="display:block"><input type="checkbox" id="apoMine" style="width:auto"> أسئلتي فقط ⭐</label>
+ <p id="apoCount" class="mut" aria-live="polite"></p>
+ <div id="apoList" class="screen-menu"></div>
+ <h3>أسئلتي الخاصة</h3>
+ <button id="apoAdd">➕ أضف سؤالي الدفاعي الخاص</button>
+ <button id="apoExport">⬇️ تصدير أسئلتي JSON</button>
+ <button id="apoImportBtn">⬆️ استيراد أسئلة JSON</button>
+ <input id="apoImport" type="file" accept=".json,application/json" style="display:none">
+ <h3>مصادر هذا القسم — روابط خارجية فقط</h3>
+ <p class="mut">استُند إلى بنية ومواضيع وتصنيفات هذه المصادر بصياغة أصلية دون نسخ محتواها المحمي حرفيًا،
+ وهي مذكورة أيضًا مصنفة دفاعيات في «مكتبة مراجع» مع تنبيه حقوق كل منها.</p>
+ <div class="screen-menu">
+ ${APO_SOURCES.map(src=>`<a class="filebtn" href="${E(src.url)}" target="_blank" rel="noopener noreferrer">🌐 ${E(src.title)}</a>`).join("")}
+ </div>
+ <p id="apoMsg" class="mut" aria-live="polite"></p>`);
+ return openScr("الشبهات والدفاعيات",html,root=>{
+  const list=root.querySelector("#apoList"),count=root.querySelector("#apoCount"),
+   msg=root.querySelector("#apoMsg");
+  root.querySelectorAll("[data-apo-cat]").forEach(b=>b.onclick=()=>
+   apoCategoryScreen(b.dataset.apoCat));
+  const render=()=>{
+   const found=apoFilter(allApologetics(),{q:root.querySelector("#apoSearch").value,
+    cat:root.querySelector("#apoCat").value,topic:root.querySelector("#apoTopic").value,
+    mineOnly:root.querySelector("#apoMine").checked});
+   count.textContent=`${found.length} سؤالًا`;
+   list.innerHTML=found.map(x=>`<button class="filebtn" data-apo="${x.id}">
+    ${x.mine?"⭐":"🛡️"} ${E(x.title)} — ${E(x.cat)} · ${E(x.topic)}</button>`).join("")||
+    '<p class="mut">لا سؤال مطابق؛ جرّب كلمة أخرى.</p>';
+   list.querySelectorAll("[data-apo]").forEach(b=>b.onclick=()=>
+    apoDetailScreen(allApologetics().find(x=>x.id===b.dataset.apo)));
+  };
+  root.querySelector("#apoSearch").oninput=render;
+  ["#apoCat","#apoTopic","#apoMine"].forEach(s=>root.querySelector(s).onchange=render);
+  root.querySelector("#apoAdd").onclick=()=>apoAddScreen();
+  root.querySelector("#apoExport").onclick=()=>{
+   const n=exportMyApo();msg.textContent=n?`صُدّرت ${n} من أسئلتك الدفاعية.`:"لا أسئلة خاصة بعد لتصديرها.";};
+  const input=root.querySelector("#apoImport");
+  root.querySelector("#apoImportBtn").onclick=()=>input.click();
+  input.onchange=async e=>{
+   try{const raw=JSON.parse(await e.target.files[0].text());
+    const r=importMyApoData(raw);
+    msg.textContent=`تم الاستيراد بالدمج: أُضيفت ${r.added} أسئلة وتُركت ${r.skipped} موجودة أو غير صالحة.`;
+    render();}
+   catch(err){msg.textContent="تعذّر الاستيراد: "+err.message;}};
+  render();
+ },"apologetics:"+Date.now());
+}
+
 
 
 /* ================= ربط القوائم ================= */
@@ -1848,6 +2449,9 @@ function rootButtons(menu,isHome){
   add("🛡️ حارس الكلمة — تنبيه الجرح والتعميم والوعد الزائد",()=>textToolScreen("guardian"));
   add("🌾 صوت القرى — أمثلة من الريف السوري",()=>villageScreen());
   add("🪨 حجر الزاوية — ربط الخاتمة بالمسيح",()=>cornerstoneScreen());
+  add("📖 قصص للعظة — كتابية وتوضيحية بمكانها",()=>storiesScreen());
+  add("📚 مكتبة مراجع — قاموس وموسوعة ووعظ وتفسير",()=>referencesScreen());
+ add("🛡️ الشبهات والدفاعيات — أسئلة العقيدة والردود الهادئة",()=>apologeticsScreen());
   add("💾 حماية عظاتي — نسخة احتياطية كاملة",()=>backupScreen());
  }else{
   add("⚖️ ميزان النص — فحص الشواهد والاقتباسات",()=>balanceScreen());
@@ -1858,6 +2462,9 @@ function rootButtons(menu,isHome){
   add("🏺 كنز الأمثال السورية — حكمة شعبية ونص كتابي",()=>proverbsScreen());
   add("🌾 صوت القرى — أمثلة من الريف السوري",()=>villageScreen());
   add("🪨 حجر الزاوية — ربط الخاتمة بالمسيح",()=>cornerstoneScreen());
+  add("📖 قصص للعظة — كتابية وتوضيحية بمكانها",()=>storiesScreen());
+  add("📚 مكتبة مراجع — قاموس وموسوعة ووعظ وتفسير",()=>referencesScreen());
+ add("🛡️ الشبهات والدفاعيات — أسئلة العقيدة والردود الهادئة",()=>apologeticsScreen());
  }
 }
 function fileButtons(menu,f){
@@ -1884,6 +2491,9 @@ function fileButtons(menu,f){
  add("🛡️ حارس الكلمة لهذه العظة",()=>textToolScreen("guardian",typeof structureText==="function"?structureText(f):"",f));
  add("🌾 صوت القرى — أدرج مثالًا ريفيًا بمكانه",()=>villageScreen(f));
  add("🪨 حجر الزاوية لهذه العظة",()=>cornerstoneScreen(f));
+ add("📖 قصص للعظة — أدرج قصة بمكانها",()=>storiesScreen(f));
+ add("📚 مكتبة مراجع — قاموس وموسوعة ووعظ وتفسير",()=>referencesScreen());
+ add("🛡️ الشبهات والدفاعيات — أسئلة العقيدة والردود الهادئة",()=>apologeticsScreen());
  add("💾 حماية عظاتي — نسخة احتياطية كاملة",()=>backupScreen());
 }
 function bankButtons(menu){
@@ -1900,6 +2510,9 @@ const api={VERSION,sealHtml,balanceText,balanceScreen,extractQuotes,extractRefsW
  churchEntries,churchMapPure,churchMapScreen,SYRIAN_PROVERBS,proverbFilter,proverbInsertText,
  insertProverbIntoFile,proverbsScreen,proverbDetailScreen,riverAnalyze,riverHtml,VILLAGE_STORIES,villageFilter,villageInsertText,insertVillageIntoFile,villageScreen,villageDetailScreen,cornerstoneAnalyze,cornerstoneSuggestion,cornerstoneScreen,buildBackupData,mergeBackupData,backupScreen,backupReminderDue,storageAlert,
  shadowAnalyze,shadowHtml,guardianCheck,guardianHtml,textToolScreen,
+ SERMON_STORIES,STORY_PLACES,allStories,storyFilter,storyInsertText,insertStoryIntoFile,addMyStory,deleteMyStory,importMyStoriesData,storiesScreen,storyDetailScreen,storyAddScreen,
+ REFERENCE_LIBRARY,REFERENCE_CATEGORIES,referenceFilter,referencesScreen,referenceDetailScreen,
+ APO_CATS,APO_SOURCES,APOLOGETICS,allApologetics,apoFilter,apoCopyText,addMyApo,deleteMyApo,importMyApoData,apologeticsScreen,apoCategoryScreen,apoDetailScreen,apoAddScreen,
  rootButtons,fileButtons,bankButtons,normF};
 if(typeof window!=="undefined")window.__features=api;
 if(typeof module!=="undefined"&&module.exports)module.exports=api;
