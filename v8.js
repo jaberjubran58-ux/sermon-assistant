@@ -451,7 +451,16 @@ function commentariesHtml(code,ch,from,to,bookName){
  ${typeof COMMENTARY_WORKSHEET!=="undefined"?`<table class="cmp"><tr><th>المفسر</th><th>سؤالك لشرحه</th><th>يمتاز / احذر</th></tr>${COMMENTARY_WORKSHEET.map(r=>`<tr>${r.map(c=>`<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</table>`:""}
  </div>`;
 }
-tabCommentary=function(f){return commentariesHtml(f.book,f.chapter,f.from,f.to,f.bookName);};
+tabCommentary=function(f){return commentariesHtml(f.book,f.chapter,f.from,f.to,f.bookName)
+ +`<div class="card"><h2>الشروح الحرفية للمقطع</h2><p class="mut">شروح الكلاسيكيين الأربعة بنصها الحرفي المشاع، وملخصات المعاصرين الثلاثة مع روابط مصادرها.</p>
+ <button class="primary" id="literalCommBtn">افتح الشروح الحرفية</button></div>`;};
+document.addEventListener("click",async e=>{
+ if(e.target&&e.target.id==="literalCommBtn"){
+  const f=(typeof files!=="undefined"?files:[]).find(x=>x.id===state.fileId);
+  if(!f||typeof literalCommentariesHtml!=="function")return;
+  const html=await literalCommentariesHtml(f.book,f.chapter,f.from,f.to,f.commentaries||[]);
+  if(typeof openScreen==="function")await openScreen("الشروح الحرفية للمقطع",`<div class="card"><h2>الشروح الحرفية — ${esc(f.bookName)} ${f.chapter}: ${verseRange(f.from,f.to)}</h2>${html}</div>`,null,{key:"literal:"+f.id});
+ }});
 
 /* ---------- 7) نطق الكلمات الأصلية مربوطة بآيتها ---------- */
 const _wordCardHtml=wordCardHtml;
@@ -1141,7 +1150,7 @@ renderHome=async function(app){
  ${voiceRefHtml()}
  <div class="card"><h3>🗓️ وبنوك جاهزة</h3>
  <button class="filebtn" id="goPlan">🗓️ خطة القراءة والوعظ السنوية — آحاد السنة ومناسباتها</button>
- <button class="filebtn" id="goBank">🏺 بنك المقدمات والأمثلة السورية</button></div>
+ <button class="filebtn" id="goBank">🏺 بنك العظات — 864 نصًا: مقدمات وأمثلة وقصص وأمثال وشبهات</button></div>
  ${planReminderHtml()}
  ${backupCardHtml()}`;
  app.appendChild(extra);
@@ -1172,7 +1181,7 @@ renderStudy=async function(app){
  extra.innerHTML=voiceRefHtml()+
  `<div class="card"><h2>أقسام إضافية</h2>
  <button class="filebtn" id="goPlan2">🗓️ خطة القراءة والوعظ السنوية</button>
- <button class="filebtn" id="goBank2">🏺 بنك المقدمات والأمثلة السورية</button></div>`;
+ <button class="filebtn" id="goBank2">🏺 بنك العظات — 864 نصًا: مقدمات وأمثلة وقصص وأمثال وشبهات</button></div>`;
  app.appendChild(extra);wireVoiceRef();
  $("#goPlan2").onclick=()=>{state.view="plan";render();window.scrollTo(0,0);};
  $("#goBank2").onclick=()=>{state.view="bank";render();window.scrollTo(0,0);};

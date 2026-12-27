@@ -1,7 +1,7 @@
 /* © 2026 مساعد بناء العظات — Gado · S.R.S · فكرة Samuel Samaan. المحتوى الأصلي محمي ولا يجوز نسخه أو إعادة نشره دون إذن؛ المصادر الحرة بتراخيصها (LICENSE.txt). */
-const CACHE="sermon-assistant-v44";
+const CACHE="sermon-assistant-v46";
 const OFFLINE_DATA="sermon-offline-data", OFFLINE_IMG="sermon-offline-images";
-const CORE=["./","index.html","guard.js","LICENSE.txt","app.js","v8.js","bigdata.js","orig.js","chapter.js","compare.js","integrate.js","ui.js","ai.js","features.js","screens.js","data.js","study.js","lexicon.js","extra.js","commentaries.js","topics2.js","bank.js","manifest.webmanifest","icon-192.png","icon-512.png","logo.png","favicon.png","apple-touch-icon.png","bible/books.json"];
+const CORE=["./","index.html","guard.js","LICENSE.txt","app.js","v8.js","bigdata.js","orig.js","chapter.js","compare.js","integrate.js","ui.js","ai.js","features.js","screens.js","data.js","study.js","lexicon.js","extra.js","commentaries.js","topics2.js","bank.js","bank768.js","literal-commentaries.js","manifest.webmanifest","icon-192.png","icon-512.png","logo.png","favicon.png","apple-touch-icon.png","bible/books.json"];
 self.addEventListener("install",e=>{e.waitUntil(caches.open(CACHE).then(async c=>{
  await Promise.all(CORE.map(async u=>{try{const r=await fetch(u,{cache:"reload"});if(r&&r.ok)await c.put(u,r);}catch(_){}}));
 }).then(()=>self.skipWaiting()));});
