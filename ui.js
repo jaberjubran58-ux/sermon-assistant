@@ -427,7 +427,7 @@ function enhanceFile(app,entry){
  const bodyNodes=[];
  let n=tabs.nextElementSibling;
  while(n&&n!==notesCard){const next=n.nextElementSibling;bodyNodes.push(n);n=next;}
- const detailRequested=!!window.__nextFileDetail;
+ const detailRequested=!!window.__nextFileDetail||entry.uiMode==="detail";
  window.__nextFileDetail=false;
  entry.uiMode=detailRequested?"detail":"menu";
  if(entry.uiMode==="detail"){
@@ -727,7 +727,7 @@ window.__enhanceScreen=function(entry,app,mode){
  if(!app)return;
  const footer=document.querySelector("footer.about-app");
  if(footer)footer.style.display=entry.root?"":"none";
- if(mode==="restore"||mode==="top")entry.uiMode=null;
+ // لا نمسح uiMode عند الاستعادة: تبويب ملف العظة يجب أن يعود تبويبًا لا قائمة أقسام
  const marker=app.firstElementChild;
  if(marker&&marker.dataset&&marker.dataset.uiEnhanced===entry.key){
   wireSavedFiles(app);dedupeSearchResults(app);enhanceA11y(app);return;

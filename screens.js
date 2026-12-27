@@ -115,7 +115,11 @@ async function showEntry(entry,mode){
  try{renderPromise=entry.render();}
  finally{suppress=false;}
  await renderPromise;
- if(seq!==renderSeq)return;
+ if(seq!==renderSeq){
+  // رسم قديم غير متزامن كتب فوق شاشة أحدث (رجوع سريع): أعد عرض الحالية
+  if(current&&current!==entry&&!entry.__raceFixed){entry.__raceFixed=true;await showEntry(current,"restore");}
+  return;
+ }
  postProcess(entry,mode);
  navBusy=false;
  const y=mode==="restore"||mode==="preserve"?(entry.scroll||0):0;
@@ -195,9 +199,14 @@ render=async function(){
  // الذهاب إلى الرئيسية/الدراسة من داخل قسم: شاشة مستقلة جديدة بزر رجوع،
  // لا قفزة تقطع المكدس وتضيّع مكان المستخدم.
  const rootFromDetail=isRootState(snap)&&current&&(!current.root||current.key!==key);
- if(!rootFromDetail&&await jumpToExisting(key))return;
+ // القفز لشاشة سابقة بنفس المفتاح للجذور فقط؛ وإلا انهار المكدس
+ // ورجع المستخدم متخطيًا الشاشة التي فتح منها التفصيل.
+ if(!rootFromDetail&&isRootState(snap)&&await jumpToExisting(key))return;
  if(current&&current.kind==="custom"&&current.returnOnRender&&current.underlyingKey===key){
   const entry=makeStateEntry(snap);entry.scroll=current.returnScroll||0;
+  // إعادة رسم للرئيسية/الدراسة من داخل قسم: تبقى شاشة مستقلة بزر رجوع
+  // ما دام مكدس التنقل أعمق من الجذر، حتى لا يختفي الرجوع فجأة.
+  if(entry.root&&navIndex>0){entry.root=false;entry.isRootView=true;}
   commit(entry,true);await showEntry(entry,"restore");return;
  }
  const entry=makeStateEntry(snap);
