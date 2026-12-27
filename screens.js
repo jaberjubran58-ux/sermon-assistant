@@ -66,9 +66,15 @@ function restoreForm(entry){
   const el=document.querySelector("#app "+k);
   if(el)el.dispatchEvent(new Event("input",{bubbles:true}));
  }
- for(const id of ["bf","topicQ","chronoQ","tlBigQ","varQ","bankQ","fileSearch","lexQ"]){
+ for(const id of ["bf","topicQ","chronoQ","tlBigQ","varQ","bankQ","fileSearch","lexQ",
+   "refSearch","apoSearch","stSearch"]){
   const el=document.querySelector("#app #"+id);
   if(el&&el.value)el.dispatchEvent(new Event("input",{bubbles:true}));
+ }
+ // تصفيات القوائم: بعد استعادة الاختيار أعد رسم القائمة لتطابق الاختيار الظاهر
+ for(const id of ["refCat","apoCat","apoTopic","apoMine","stKind","stTopic","stPlaceF","stMine"]){
+  const el=document.querySelector("#app #"+id);
+  if(el)el.dispatchEvent(new Event("change",{bubbles:true}));
  }
 }
 function postProcess(entry,mode){
@@ -88,6 +94,8 @@ function postProcess(entry,mode){
  }
  const q=app.querySelector("#q");
  if(q&&state.searchQuery)q.value=state.searchQuery;
+ const staleMsg=app.querySelector("#msg");
+ if(staleMsg&&staleMsg.textContent.includes("جارٍ تجهيز ملف العظة"))staleMsg.textContent="";
  restoreForm(entry);
  if(typeof window.__enhanceScreen==="function"){
   try{window.__enhanceScreen(entry,app,mode);}catch(e){console.warn(e);}
@@ -222,10 +230,10 @@ const _doSearchUnderlying=doSearch;
 doSearch=async function(raw){
  state.searchQuery=raw||"";
  if(norm(raw).length<2){toast("اكتب كلمة من حرفين على الأقل.");return;}
+ // البحث يُعاد تشغيله عند كل عرض للشاشة (ومنها الرجوع إليها) فلا تبقى «جارٍ البحث…»
  await openScreen("نتائج البحث",
   `<div class="card"><h2>نتائج البحث عن «${esc(raw)}»</h2><div id="searchOut"><p class="mut">جارٍ البحث…</p></div></div>`,
-  null,{key:"search:"+raw});
- await _doSearchUnderlying(raw);
+  async()=>{await _doSearchUnderlying(raw);},{key:"search:"+raw});
 };
 
 const _offlineCoreFilesScreens=offlineCoreFiles;

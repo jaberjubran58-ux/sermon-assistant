@@ -387,6 +387,35 @@ function menuifyCards(app,heading,keep){
  return menu;
 }
 
+
+// هيكل العظة: كل قسم زر يفتح شاشة مستقلة فيها زر رجوع، لا أقسام مكدسة
+function structureMenu(nodes){
+ const wrap=document.createElement("div");
+ const menu=makeMenu("أقسام هيكل العظة");
+ const note=document.createElement("p");note.className="menu-note";
+ note.textContent="افتح أي قسم وحده — تحرير، عناوين، محاور، خاتمة، تنزيل، تسجيل، بنك — ثم ارجع إلى هنا.";
+ menu.appendChild(note);wrap.appendChild(menu);
+ const cards=nodes.filter(n=>n.classList&&n.classList.contains("card"));
+ const others=nodes.filter(n=>!cards.includes(n));
+ cards.forEach((card,idx)=>{
+  const title=titleOf(card,"قسم "+(idx+1));
+  const holder=document.createElement("div");holder.appendChild(card);
+  menu.appendChild(launcher(title,()=>{
+   window.openScreen(title,holder,null,
+    {key:"structure-section:"+state.fileId+":"+idx,returnOnRender:true});
+  }));
+ });
+ const f=(typeof files!=="undefined")?files.find(x=>x.id===state.fileId):null;
+ if(f&&typeof structureText==="function"){
+  menu.appendChild(launcher("📋 نسخ هيكل العظة كاملاً",async()=>{
+   try{await navigator.clipboard.writeText(structureText(f));
+    if(typeof toast==="function")toast("نُسخ هيكل العظة كاملاً");}
+   catch(e){if(typeof toast==="function")toast("تعذّر النسخ؛ افتح قسم التحرير وانسخ يدويًا");}
+  }));
+ }
+ others.forEach(n=>wrap.appendChild(n));
+ return wrap;
+}
 function enhanceFile(app,entry){
  const tabs=app.querySelector(".tabs");
  if(!tabs)return;
@@ -410,6 +439,10 @@ function enhanceFile(app,entry){
   const h=document.createElement("h1");h.textContent=activeLabel;
   const back=app.querySelector(".back,.screen-back");
   if(back)back.after(h);else app.prepend(h);
+  if(state.tab==="structure"){
+   bodyNodes.forEach(n=>{if(n.parentNode)n.parentNode.removeChild(n);});
+   h.after(structureMenu(bodyNodes));
+  }
   return;
  }
  const bodyBox=document.createElement("div");
@@ -425,7 +458,16 @@ function enhanceFile(app,entry){
   const label=cleanText(b.textContent);
   const item=launcher(label,()=>{
    if(b.dataset.tab===state.tab){
-    window.openScreen(label,bodyBox,null,{key:"file-tab:"+state.fileId+":"+state.tab,returnOnRender:true});
+    if(state.tab==="structure"){
+     if(!bodyBox.dataset.structureMenu){
+      bodyBox.dataset.structureMenu="1";
+      const nodes=[...bodyBox.children];
+      bodyBox.innerHTML="";bodyBox.appendChild(structureMenu(nodes));
+     }
+     window.openScreen(label,bodyBox,null,{key:"file-tab:"+state.fileId+":"+state.tab,returnOnRender:true});
+    }else{
+     window.openScreen(label,bodyBox,null,{key:"file-tab:"+state.fileId+":"+state.tab,returnOnRender:true});
+    }
    }else{
     window.__nextFileDetail=true;
     b.click();

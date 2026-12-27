@@ -67,13 +67,17 @@ details.wordcard summary{cursor:pointer;line-height:1.9}
 .about-app .gado{color:var(--gold);font-weight:800;letter-spacing:2px}
 .app-logo{display:block;width:150px;height:150px;object-fit:contain;margin:18px auto 4px;filter:drop-shadow(0 4px 14px rgba(224,168,60,.35))}
 .footer-logo{display:block;width:92px;height:92px;object-fit:contain;margin:0 auto 8px}
+.version-bar{position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--bg);border-bottom:1px solid var(--gold);padding:calc(8px + env(safe-area-inset-top)) 14px 8px;padding-left:84px;box-shadow:0 4px 14px rgba(0,0,0,.35)}
+.version-bar .vb-title{color:var(--gold);font-weight:800;font-size:20px}
+.version-bar .badge{font-size:16px;font-weight:800;margin:0}
 </style>
 </head>
 <body>
 <script src="guard.js"></script>
+<header class="version-bar" aria-label="مساعد بناء العظات، الإصدار ١٧"><span class="vb-title">مساعد بناء العظات</span><span class="badge conf">الإصدار ١٧ · Gado·SRS·v17</span></header>
 <img class="app-logo" src="logo.png" alt="شعار مساعد بناء العظات">
 <main id="app"></main>
-<footer class="about-app"><div class="card"><img class="footer-logo" src="logo.png" alt=""><span class="gado">Gado</span> · S.R.S<br>فكرة Samuel Samaan<br><span class="badge">الإصدار 14</span> <span class="badge conf">بصمة الإصدار: Gado·SRS·v14</span>
+<footer class="about-app"><div class="card"><img class="footer-logo" src="logo.png" alt=""><span class="gado">Gado</span> · S.R.S<br>فكرة Samuel Samaan<br><span class="badge">الإصدار ١٧</span> <span class="badge conf">بصمة الإصدار: Gado·SRS·v17</span>
 <div style="margin-top:12px">
 <div dir="ltr" style="word-break:break-all;color:var(--txt);font-size:16px">https://jaberjubran58-ux.github.io/sermon-assistant/</div>
 <button type="button" onclick="copyAppLink(this)">نسخ رابط التطبيق</button>

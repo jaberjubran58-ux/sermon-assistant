@@ -108,7 +108,7 @@ async function renderHome(app){
  $("#preview").onclick=async()=>{const s=sel();if(await valid(s)){state.preview=s;state.view="preview";render();}};
  $("#make").onclick=async()=>{const s=sel();if(!(await valid(s)))return;
   $("#msg").textContent="جارٍ تجهيز ملف العظة…";
-  try{const f=await generateFile(s);files.unshift(f);saveFiles();state.fileId=f.id;state.tab="structure";state.view="file";render();}
+  try{const f=await generateFile(s);files.unshift(f);saveFiles();const _m=$("#msg");if(_m)_m.textContent="";state.fileId=f.id;state.tab="structure";state.view="file";render();}
   catch(e){$("#msg").textContent="تعذّر التوليد: "+e.message;}};
  document.querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>{state.fileId=b.dataset.open;state.tab="structure";state.view="file";render();});
  $("#export").onclick=()=>{if(window.__features&&window.__features.backupScreen){window.__features.backupScreen();return;}
