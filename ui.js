@@ -63,6 +63,10 @@ img,svg,video{max-width:100%;height:auto}
 .screen-menu>h2{grid-column:1/-1;margin:12px 0 2px}
 .screen-menu .filebtn,.screen-menu>button{margin:0;text-align:right;min-height:58px}
 .menu-note{color:var(--mut);margin:4px 0 10px}
+.mainnav button{opacity:.72;transition:opacity .18s ease,transform .18s ease,box-shadow .18s ease}
+.mainnav button.on{opacity:1;background:var(--gold);color:#241a05;font-weight:900;border:2px solid var(--gold);box-shadow:0 6px 20px rgba(224,168,60,.38);transform:translateY(-2px)}
+.mode-banner{max-width:760px;margin:2px auto 12px;text-align:center;background:var(--card2);border:1px solid var(--gold);border-radius:999px;padding:8px 16px;font-size:17px;animation:modeIn .35s ease}
+@keyframes modeIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
 .file-actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
 button[aria-disabled="true"]{opacity:.55;filter:grayscale(.6);cursor:not-allowed}
 .word-counter{position:sticky;top:calc(64px + env(safe-area-inset-top));z-index:25;background:var(--card2);border:2px solid var(--gold);border-radius:14px;padding:12px 14px;margin:12px 0;font-weight:900;font-size:20px;text-align:center;box-shadow:var(--shadow)}
@@ -114,7 +118,7 @@ if(typeof saveFiles==="function"&&typeof files!=="undefined"){
   const seen=new Set();
   files=files.filter(f=>{if(!f||!f.id)return true;
    if(seen.has(f.id))return false;seen.add(f.id);return true;});
-  _saveFiles();
+  return _saveFiles();
  };
 }
 const sectionCache=new Map();
@@ -163,6 +167,11 @@ function aboutButton(menu){
  if(!footer||menu.querySelector("[data-about-launcher]"))return;
  const b=launcher("ℹ️ حول التطبيق والحقوق والترخيص",()=>{
   const clone=footer.cloneNode(true);
+  if(window.__features&&window.__features.sealHtml){
+   const seal=document.createElement("div");
+   seal.innerHTML=window.__features.sealHtml();
+   clone.prepend(seal);
+  }
   window.openScreen("حول التطبيق والحقوق",clone,null,{key:"about",returnOnRender:true});
  });
  b.dataset.aboutLauncher="1";menu.appendChild(b);
@@ -358,6 +367,7 @@ function menuifyRoot(app,entry){
    if(next){sectionButton(menu,cleanText(node.textContent),[node,next],cleanText(node.textContent));i++;}
   }
  }
+ if(window.__features)window.__features.rootButtons(menu,isHome);
  aboutButton(menu);
 }
 
@@ -430,6 +440,7 @@ function enhanceFile(app,entry){
    window.openFullSermon(fileForFull);
   }));
  }
+ if(fileForFull&&window.__features)window.__features.fileButtons(menu,fileForFull);
  if(notesCard){
   menu.appendChild(launcher("📝 ملاحظاتي على العظة",()=>{
    window.openScreen("ملاحظاتي على العظة",notesBox,null,
@@ -549,6 +560,7 @@ function enhanceBank(app){
    {key:"bank-topic:"+topic,returnOnRender:true});
  };
  const menu=makeMenu("بنك المقدمات والأمثلة");
+ if(window.__features)window.__features.bankButtons(menu);
  const anchor=addCard||searchCard||app.querySelector("h1");
  if(anchor)anchor.after(menu);else app.appendChild(menu);
  if(addCard)sectionButton(menu,"➕ أضف مادة من عندك",addCard,"bank-add");

@@ -27,6 +27,10 @@ select,input,textarea{width:100%;padding:12px;border-radius:12px;border:1px soli
 .row{display:flex;gap:10px}.row>*{flex:1}
 button{cursor:pointer;border:1px solid var(--line);background:var(--card2);color:var(--txt);border-radius:999px;padding:11px 18px;font-size:18px;font-family:inherit;margin:4px 2px}
 button.primary{background:var(--gold);color:#241a05;font-weight:800;border-color:var(--gold)}
+mark{background:var(--gold);color:#241a05;border-radius:4px;padding:0 3px}
+.warn{background:#3a2113;border:1px solid var(--red);border-radius:14px;padding:12px 14px;margin:10px 0}
+.okbox{background:#17301f;border:1px solid var(--green);border-radius:14px;padding:12px 14px;margin:10px 0}
+.banner{background:var(--card2);border:1px solid var(--gold);border-radius:16px;padding:16px;margin:14px 0}
 button.on{background:var(--gold);color:#241a05;font-weight:800}
 button.danger{color:#ffb3a7}
 .back{font-size:18px}
@@ -69,7 +73,7 @@ details.wordcard summary{cursor:pointer;line-height:1.9}
 <script src="guard.js"></script>
 <img class="app-logo" src="logo.png" alt="شعار مساعد بناء العظات">
 <main id="app"></main>
-<footer class="about-app"><div class="card"><img class="footer-logo" src="logo.png" alt=""><span class="gado">Gado</span> · S.R.S<br>فكرة Samuel Samaan
+<footer class="about-app"><div class="card"><img class="footer-logo" src="logo.png" alt=""><span class="gado">Gado</span> · S.R.S<br>فكرة Samuel Samaan<br><span class="badge">الإصدار 14</span> <span class="badge conf">بصمة الإصدار: Gado·SRS·v14</span>
 <div style="margin-top:12px">
 <div dir="ltr" style="word-break:break-all;color:var(--txt);font-size:16px">https://jaberjubran58-ux.github.io/sermon-assistant/</div>
 <button type="button" onclick="copyAppLink(this)">نسخ رابط التطبيق</button>
@@ -99,6 +103,7 @@ details.wordcard summary{cursor:pointer;line-height:1.9}
 <script src="integrate.js"></script>
 <script src="ui.js"></script>
 <script src="ai.js"></script>
+<script src="features.js"></script>
 <script src="screens.js"></script>
 <script>
 var APP_LINK="https://jaberjubran58-ux.github.io/sermon-assistant/";

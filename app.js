@@ -6,14 +6,18 @@ const LS="sermon-assistant-v1", LS_AI="sermon-assistant-ai";
 let books=[], bookCache={}, state={view:"home",fileId:null,tab:"structure"};
 const LS_TOMB="sermon-deleted-v1";
 function tombstones(){try{const t=JSON.parse(localStorage.getItem(LS_TOMB));return Array.isArray(t)?t:[];}catch(e){return[];}}
-function addTombstone(id){const t=tombstones();if(!t.includes(id)){t.push(id);localStorage.setItem(LS_TOMB,JSON.stringify(t));}}
+function storageFailAlert(what){const m="تعذّر حفظ "+(what||"البيانات")+" محليًا؛ قد تكون مساحة المتصفح ممتلئة. نزّل نسخة احتياطية كاملة من «حماية عظاتي» وحرّر مساحة ثم أعد المحاولة. لم يُحذف شيء تلقائيًا.";
+ if(window.__features&&window.__features.storageAlert)return window.__features.storageAlert(m);
+ try{toast("⚠️ "+m);}catch(e){} return false;}
+function addTombstone(id){const t=tombstones();if(!t.includes(id)){t.push(id);
+ try{localStorage.setItem(LS_TOMB,JSON.stringify(t));}catch(e){storageFailAlert("سجل المحذوفات");}}}
 function loadFiles(){
  const tomb=new Set(tombstones());
  try{const f=JSON.parse(localStorage.getItem(LS)); if(Array.isArray(f)) return f.filter(x=>x&&!tomb.has(x.id));}catch(e){}
  return JSON.parse(JSON.stringify(SEED_FILES)).filter(x=>!tomb.has(x.id));
 }
 let files=loadFiles();
-function saveFiles(){localStorage.setItem(LS,JSON.stringify(files));}
+function saveFiles(){try{localStorage.setItem(LS,JSON.stringify(files));return true;}catch(e){return storageFailAlert("ملفات العظات");}}
 saveFiles();
 function toast(m){const t=$("#toast");t.textContent=m;t.style.display="block";setTimeout(()=>t.style.display="none",2200);}
 async function loadBooks(){if(!books.length) books=await (await fetch("bible/books.json")).json(); return books;}
@@ -22,6 +26,9 @@ function shortName(b){return b.name.replace(/[ً-ٰٟ]/g,"").replace(/^رسال�
 async function versesOf(code,ch,from,to){const b=await loadBook(code);const c=b[ch-1]||[];return c.slice(from-1,to);}
 async function refText(code,ch,v){try{const b=await loadBook(code);return (b[ch-1]||[])[v-1]||"";}catch(e){return "";}}
 function bookByCode(code){return books.find(b=>b.code===code);}
+function verseRange(from,to){from=+from;to=+to;return (!to||to<=from)?String(from):from+"-"+to;}
+function refOf(name,ch,from,to){return name+" "+ch+": "+verseRange(from,to);}
+window.verseRange=verseRange;window.refOf=refOf;
 
 async function render(){
  const app=$("#app");
@@ -69,7 +76,7 @@ async function renderHome(app){
   <div id="msg" class="mut"></div>
  </div>
  <h2>ملفات عظات محفوظة</h2><input id="fileSearch" placeholder="ابحث في ملفاتك بالسفر أو العنوان أو التركيز...">
- <div id="saved">${files.map(f=>`<button class="filebtn" data-open="${f.id}">${esc(f.bookName)} ${f.chapter}: ${f.from}-${f.to} — ${esc((f.edited&&f.edited.title)||f.titles[f.chosenTitle]||"")}</button>`).join("")||'<p class="mut">لا ملفات بعد.</p>'}</div>
+ <div id="saved">${files.map(f=>`<button class="filebtn" data-open="${f.id}">${esc(f.bookName)} ${f.chapter}: ${verseRange(f.from,f.to)} — ${esc((f.edited&&f.edited.title)||f.titles[f.chosenTitle]||"")}</button>`).join("")||'<p class="mut">لا ملفات بعد.</p>'}</div>
  <div class="card">
   <h3>نسخ احتياطي</h3>
   <button id="export">تصدير ملفاتي JSON</button>
@@ -104,7 +111,8 @@ async function renderHome(app){
   try{const f=await generateFile(s);files.unshift(f);saveFiles();state.fileId=f.id;state.tab="structure";state.view="file";render();}
   catch(e){$("#msg").textContent="تعذّر التوليد: "+e.message;}};
  document.querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>{state.fileId=b.dataset.open;state.tab="structure";state.view="file";render();});
- $("#export").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify({files:files,deleted:tombstones()},null,1)],{type:"application/json"}));a.download="ملفات-عظاتي.json";a.click();};
+ $("#export").onclick=()=>{if(window.__features&&window.__features.backupScreen){window.__features.backupScreen();return;}
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify({files:files,deleted:tombstones()},null,1)],{type:"application/json"}));a.download="ملفات-عظاتي.json";a.click();};
  $("#importBtn").onclick=()=>$("#importFile").click();
  $("#importFile").onchange=async e=>{try{const raw=JSON.parse(await e.target.files[0].text());
   const inc=Array.isArray(raw)?raw:(raw&&Array.isArray(raw.files)?raw.files:null); if(!inc)throw 0;
@@ -123,9 +131,9 @@ async function renderHome(app){
 async function renderPreview(app){
  const s=state.preview,b=bookByCode(s.code),vs=await versesOf(s.code,s.ch,s.from,s.to);
  app.innerHTML=`<button class="back" id="back">→ رجوع</button>
- <h2>النص — ${esc(shortName(b))} ${s.ch}: ${s.from}-${s.to} (فاندايك)</h2>
+ <h2>النص — ${esc(shortName(b))} ${s.ch}: ${verseRange(s.from,s.to)} (فاندايك)</h2>
  <div class="card">${vs.map((v,i)=>`<p class="verse"><b class="gold">${s.from+i}</b> ${esc(v)}</p>`).join("")}
- <p class="mut">(${esc(shortName(b))} ${s.ch}: ${s.from}-${s.to})</p></div>
+ <p class="mut">(${esc(shortName(b))} ${s.ch}: ${verseRange(s.from,s.to)})</p></div>
  <button class="primary" id="make">جهّز ملف العظة من هذا النص</button>`;
  $("#back").onclick=()=>{state.view="home";render();};
  $("#make").onclick=async()=>{const f=await generateFile(s);files.unshift(f);saveFiles();state.fileId=f.id;state.tab="structure";state.view="file";render();};
@@ -145,7 +153,7 @@ async function renderFile(app){
  else if(state.tab==="maps") body=tabMaps(f);
  app.innerHTML=`<button class="back" id="back">→ رجوع</button>
  <div class="title-big">${esc((f.edited&&f.edited.title)||f.titles[f.chosenTitle]||"")}</div>
- <p style="text-align:center" class="mut">${esc(f.bookName)} ${f.chapter}: ${f.from}-${f.to} — فاندايك${f.occasion?" · "+esc(f.occasion):""}${f.focus?" · تركيز: "+esc(f.focus):""}</p>
+ <p style="text-align:center" class="mut">${esc(f.bookName)} ${f.chapter}: ${verseRange(f.from,f.to)} — فاندايك${f.occasion?" · "+esc(f.occasion):""}${f.focus?" · تركيز: "+esc(f.focus):""}</p>
  <button class="danger" id="del">حذف الملف</button> <button id="dup">تكرار الملف</button> <button id="copyFile">نسخ الملف كاملاً</button>
  <div class="tabs">${TABS.map(([k,n])=>`<button data-tab="${k}" class="${state.tab===k?"on":""}">${n}</button>`).join("")}</div>
  ${body}
@@ -195,7 +203,7 @@ async function tabStructure(f){
  </div>`;
 }
 function structureText(f){
- return [f.titles[f.chosenTitle],`${f.bookName} ${f.chapter}: ${f.from}-${f.to} — فاندايك`,"",
+ return [f.titles[f.chosenTitle],`${f.bookName} ${f.chapter}: ${verseRange(f.from,f.to)} — فاندايك`,"",
  "المقدمة:",f.intros[f.chosenIntro],"","الفكرة المحورية:",f.central,"",
  ...f.axes.flatMap((a,i)=>[`${i+1}. ${a.title} (${a.ref})`,a.body,"التطبيق: "+a.app,""]),
  "الخاتمة والدعوة:",f.conclusion].join("\n");
@@ -225,9 +233,9 @@ async function tabText(f){
  const vs=await versesOf(f.book,f.chapter,f.from,f.to);
  const data=await loadBook(f.book),chArr=data[f.chapter-1]||[];
  const before=chArr.slice(Math.max(0,f.from-4),f.from-1),after=chArr.slice(f.to,f.to+3);
- return `<div class="card"><h2>النص — ${esc(f.bookName)} ${f.chapter}: ${f.from}-${f.to} (فاندايك)</h2>
+ return `<div class="card"><h2>النص — ${esc(f.bookName)} ${f.chapter}: ${verseRange(f.from,f.to)} (فاندايك)</h2>
  ${vs.map((v,i)=>`<p class="verse"><b class="gold">${f.from+i}</b> ${esc(v)}</p>`).join("")}
- <p class="mut">(${esc(f.bookName)} ${f.chapter}: ${f.from}-${f.to})</p>
+ <p class="mut">(${esc(f.bookName)} ${f.chapter}: ${verseRange(f.from,f.to)})</p>
  ${before.length?`<h3>السياق القريب: ما يسبق</h3>${before.map((v,i)=>`<p class="verse"><b class="gold">${f.from-before.length+i}</b> ${esc(v)}</p>`).join("")}`:""}
  ${after.length?`<h3>السياق القريب: ما يلي</h3>${after.map((v,i)=>`<p class="verse"><b class="gold">${f.to+1+i}</b> ${esc(v)}</p>`).join("")}`:""}
  ${textAnalysisHtml(vs,f.from)}
@@ -303,11 +311,20 @@ async function generateLocal(s){
  const lexWords=await matchWords(s.code,s.ch,s.from,s.to);
  const kwName=kw.length?kw[0][0]:"كلمة الله";
  const axisTitles=[`كلمةٌ تُحيي القلوب`,`حقٌّ يُغيّرُ الدروب`,`وعدٌ يُبدّدُ الكروب`];
+ const axisRoles=[
+  {lead:"ابدأ من كلمات النص نفسها",ask:"ما الذي يقوله الله هنا عن نفسه وعن وعده؟ دوّن الأفعال والأسماء البارزة في هذه الآيات، ولاحظ لمن يتكلم وبأي نبرة",
+   app:"اقرأ هذه الآيات بصوت مسموع مرة كل صباح هذا الأسبوع، واكتب جملة واحدة تلخّص ما أعلنه الله فيها عن نفسه."},
+  {lead:"انتقل من الإعلان إلى المعنى في سياقه",ask:"كيف تتصل هذه الآيات بما قبلها وما بعدها وبموضوع السفر العام؟ ما التوتر أو الحاجة التي يعالجها النص هنا، وما الذي يتغيّر في فهمك بسببه؟",
+   app:"شارك مع شخص قريب ما فهمته من هذا الجزء، واسأله أين يرى نفسه في هذا النص، وصلِّيا معًا بما يقوله."},
+  {lead:"اختم بالاستجابة التي يدعو إليها النص",ask:"ما الدعوة العملية الصريحة أو الضمنية في هذه الآيات؟ ما الذي يجب أن يتوقف أو يبدأ أو يتغيّر في حياتنا إن صدّقنا هذا الكلام؟",
+   app:"اختر خطوة طاعة واحدة محددة هذا الأسبوع مستمدة من هذه الآيات بالذات — في البيت أو العمل أو الكنيسة — واكتبها وصلِّ أن يثبّتها الروح القدس."}];
  const axes=groups.map((g,i)=>{
   const gv=g.length?g:[s.from];
-  return {title:axisTitles[i],ref:`${name} ${s.ch}: ${gv[0]}${gv.length>1?"-"+gv[gv.length-1]:""}`,
-   body:`في هذا الجزء من النص (${name} ${s.ch}: ${gv.join("، ")}) يعلن الله حقاً يمسّ حياتنا اليوم${s.focus?`، ويرتبط بتركيز عظتنا: ${s.focus}`:""}. اقرأ الآيات بتمعن ولاحظ ما يقوله الله عن نفسه وعن الإنسان، ثم اربطه بسياق السفر كله: ${info[2]}.`,
-   app:`خطوة عملية هذا الأسبوع مستمدة من هذه الآيات: طبّق ما سمعته في بيتك وعملك وكنيستك، وصلِّ أن يثبّت الروح القدس الكلمة في قلبك.`};});
+  const gvs=gv.map(v=>vs[v-s.from]||"").filter(Boolean);
+  const role=axisRoles[i];
+  return {title:axisTitles[i],ref:refOf(name,s.ch,gv[0],gv[gv.length-1]),
+   body:`${role.lead} (${refOf(name,s.ch,gv[0],gv[gv.length-1])}): «${gvs.join(" ")}» — ${role.ask} واربط إجابتك بموضوع السفر: ${info[2]}${s.focus?` وبتركيز عظتنا: ${s.focus}`:""}.`,
+   app:role.app};});
  const refs=[];const seen=new Set();
  for(const [k,list] of KEY_REFS.concat(typeof KEY_REFS_EXTRA!=="undefined"?KEY_REFS_EXTRA:[])) if(plain.includes(k)) for(const [code,ch,v] of list){const id=code+ch+":"+v;if(!seen.has(id)&&!(code===s.code&&ch===s.ch)){seen.add(id);refs.push({code,ch,v,note:"شاهد مرتبط بموضوع «"+k+"» في النص."});}}
  if(!refs.length) refs.push({code:"PSA",ch:119,v:105,note:"كلمة الله سراج للرجل ونور للسبيل."});
@@ -320,7 +337,7 @@ async function generateLocal(s){
    `تخيّل واحد معو خريطة كنز وبيضل ماشي بلا ما يفتحها. هيك ناس كتير مع الكتاب المقدس. اليوم منفتح الخريطة سوا من ${name} ${s.ch}، ومنشوف الكنز اللي الله مجهّزو إلنا.`,
    `سؤال بسيط قبل ما نبدأ: آخر مرة سمعت كلمة الله وغيّرت شي بحياتك، إيمتى كانت؟ نص اليوم دعوة إنو الكلمة ما تضل معلومة، تصير حياة.`],
   chosenIntro:0,
-  central:`في ${name} ${s.ch}: ${s.from}-${s.to} يعلن الله حقاً عن ${kwName} يدعونا أن نسمعه بقلب مفتوح ونطيعه بفرح${s.focus?`، بتركيز على ${s.focus}`:""}.`,
+  central:`في ${name} ${s.ch}: ${verseRange(s.from,s.to)} يعلن الله حقاً عن ${kwName} يدعونا أن نسمعه بقلب مفتوح ونطيعه بفرح${s.focus?`، بتركيز على ${s.focus}`:""}.`,
   axes,
   conclusion:`الدعوة: لا تخرج اليوم كما دخلت. خذ كلمة الله من هذا النص، صلِّ بها، واعمل بها هذا الأسبوع، وشاركها مع شخص يحتاجها. ومن أراد صلاة أو حديثاً بعد الاجتماع فأهلاً به.`,
   delivery:{refrain:"الكلمة تُسمَع… والحياة تتغيّر.",
@@ -346,7 +363,7 @@ async function generateLocal(s){
 async function generateAI(s,ai){
  await loadBooks();
  const b=bookByCode(s.code),name=shortName(b),vs=await versesOf(s.code,s.ch,s.from,s.to);
- const prompt=`أنت مساعد بناء عظات إنجيلي معمداني. جهّز ملف عظة عربياً كاملاً للنص ${name} ${s.ch}: ${s.from}-${s.to} (فاندايك)${s.occasion&&s.occasion!=="بدون مناسبة محددة"?"، المناسبة: "+s.occasion:""}${s.focus?"، التركيز: "+s.focus:""}. الآيات: ${vs.join(" | ")}
+ const prompt=`أنت مساعد بناء عظات إنجيلي معمداني. جهّز ملف عظة عربياً كاملاً للنص ${name} ${s.ch}: ${verseRange(s.from,s.to)} (فاندايك)${s.occasion&&s.occasion!=="بدون مناسبة محددة"?"، المناسبة: "+s.occasion:""}${s.focus?"، التركيز: "+s.focus:""}. الآيات: ${vs.join(" | ")}
 أعد JSON فقط بهذا الشكل: {"titles":[5 عناوين 3-5 كلمات كلها على نفس الوزن ونفس القافية تماماً مثل يحرّر/يقرّر/يغيّر أو تحرير/تقرير/تغيير],"intros":[3 مقدمات بالعامية السورية من مشهد يومي وسؤال],"central":"الفكرة المحورية بجملة واحدة","axes":[{"title":"عنوان محور 3 كلمات، وكل عناوين المحاور على نفس الوزن ونفس القافية تماماً مثل يحرّر/يقرّر/يغيّر","ref":"الشاهد","body":"شرح وتوسع","app":"تطبيق عملي"} x3],"conclusion":"خاتمة ودعوة وصلاة","delivery":{"refrain":"لازمة مسجوعة","transitions":["جملتا انتقال مسجوعتان"],"voice":"إرشادات صوت ووقفات","timing":"خطة توقيت نحو 30 دقيقة","pitfalls":"مزالق تُتجنب"},"context":{"author":"","audience":"","timeplace":"","before":"","after":"","background":""},"refs":[{"code":"رمز سفر إنجليزي مثل ROM","ch":1,"v":1,"note":"سبب الارتباط"}],"original":[{"word":"كل الكلمات المفتاحية الواردة فعلاً في المقطع 12-25 كلمة مرتبة بالآيات: الكلمة الأصلية","translit":"","strong":"G0000","lang":"يونانية أو عبرية","meaning":"","occ":"مواضع ورود","use":"خدمتها للعظة"}],"commentaries":[{"name":"اسم مفسر من المعتمدين: متى هنري، جون جيل، ألبرت بارنز، آدم كلارك، وليام ماكدونالد، ديفيد كوزيك، ناشد حنا — ملخصات بتصرف لا اقتباسات حرفية مختلقة","source":"مصدره (مشاع عام) — ملخص","text":"ملخص أمين"}],"maps":{"timeline":[["الزمن","الحدث","ملاحظة"]],"places":[["المكان","وصفه وعلاقته بالنص"]]}}`;
  const r=await fetch(ai.url,{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+ai.key},
   body:JSON.stringify({model:ai.model||"gpt-4o-mini",messages:[{role:"user",content:prompt}],temperature:0.7})});
@@ -362,12 +379,24 @@ async function generateAI(s,ai){
 const norm=s=>String(s||"").replace(/[ً-ٰٟ]/g,"").replace(/[إأآ]/g,"ا").replace(/ة/g,"ه").replace(/ى/g,"ي").replace(/ؤ/g,"و").replace(/ئ/g,"ي").trim();
 function confBadge(c){return `<span class="badge conf">● ${esc(c)}</span>`;}
 function mainNav(active){
- return `<div class="mainnav">
- <button data-nav="home" class="${active==="home"?"on":""}">✍️ بناء العظة</button>
- <button data-nav="study" class="${active==="study"?"on":""}">📚 البحث والدراسة</button></div>`;
+ const btn=(view,label)=>`<button type="button" data-nav="${view}" class="mode-btn${active===view?" on":""}" aria-pressed="${active===view?"true":"false"}"${active===view?' aria-current="page"':""}>${active===view?"✓ ":""}${label}</button>`;
+ return `<div class="mainnav" role="group" aria-label="وضعا التطبيق: بناء العظة أو البحث والدراسة">
+ ${btn("home","✍️ بناء العظة")}
+ ${btn("study","📚 البحث والدراسة")}</div>
+ <div class="mode-banner" aria-live="polite">أنت الآن في وضع: <b>${active==="study"?"📚 البحث والدراسة":"✍️ بناء العظة"}</b> — اضغط الوضع الآخر للتبديل إليه</div>`;
 }
 function wireNav(){
- document.querySelectorAll("[data-nav]").forEach(b=>b.onclick=()=>{state.view=b.dataset.nav;render();window.scrollTo(0,0);});
+ document.querySelectorAll("[data-nav]").forEach(b=>b.onclick=()=>{
+  const target=b.dataset.nav;
+  if(state.view===target){toast(target==="study"?"أنت في وضع البحث والدراسة ✓":"أنت في وضع بناء العظة ✓");return;}
+  document.querySelectorAll("[data-nav]").forEach(x=>{
+   const on=x.dataset.nav===target;
+   x.classList.toggle("on",on);x.setAttribute("aria-pressed",on?"true":"false");
+   if(on)x.setAttribute("aria-current","page");else x.removeAttribute("aria-current");
+  });
+  state.view=target;render();window.scrollTo(0,0);
+  toast(target==="study"?"انتقلت إلى وضع البحث والدراسة 📚":"انتقلت إلى وضع بناء العظة ✍️");
+ });
 }
 function deepStudy(code){return (typeof STUDY_DEEP!=="undefined"&&STUDY_DEEP[code])||(code==="ROM"?ROMANS_RICH:null);}
 function studySections(code){
@@ -456,7 +485,7 @@ async function doSearch(raw){
  if(bs.length) html+=`<h3>دراسات خلفية أسفار</h3>`+bs.map(b=>`<button class="result" data-book="${b.code}">📖 دراسة سفر ${esc(shortName(b))} — ${esc((BOOK_INFO[b.code]||[])[2]||"")}</button>`).join("");
  // ملفات عظات
  const fs=files.filter(f=>norm(JSON.stringify(f)).includes(q));
- if(fs.length) html+=`<h3>ملفات عظاتك</h3>`+fs.map(f=>`<button class="result" data-file="${f.id}">✍️ ${esc(f.bookName)} ${f.chapter}: ${f.from}-${f.to} — ${esc(f.titles[f.chosenTitle]||"")}</button>`).join("");
+ if(fs.length) html+=`<h3>ملفات عظاتك</h3>`+fs.map(f=>`<button class="result" data-file="${f.id}">✍️ ${esc(f.bookName)} ${f.chapter}: ${verseRange(f.from,f.to)} — ${esc(f.titles[f.chosenTitle]||"")}</button>`).join("");
  const lx=lexSearch(raw);
  if(lx.length)html+=`<h3>قاموس اللغات الأصلية (${lx.length})</h3>`+lx.slice(0,10).map(w=>`<button class="result" data-lex="${esc(w.strong)}">${esc(w.form)} <span dir="ltr">${esc(w.tr)}</span> — ${esc(w.lang)} سترونج ${esc(w.strong)}: ${esc(w.meaning)}</button>`).join("");
  const allPlaces=PLACES.concat(typeof PLACES_EXTRA!=="undefined"?PLACES_EXTRA:[]);
@@ -564,9 +593,9 @@ async function passageStudyHtml(p){
   <p class="verse">${esc(await refText(r.code,r.ch,r.v))}</p>
   <button data-passage="${r.code}|${r.ch}|${r.v}|${r.v}">ادرس هذا الشاهد</button>`;}
  return `<div class="hero"><span class="badge">دراسة مقطع معمقة</span>
- <h2>${esc(name)} ${p.ch}: ${p.from}-${p.to}</h2>
+ <h2>${esc(name)} ${p.ch}: ${verseRange(p.from,p.to)}</h2>
  ${vs.map((v,i)=>`<p class="verse"><b class="gold">${p.from+i}</b> ${esc(v)}</p>`).join("")}
- <p class="mut">(${esc(name)} ${p.ch}: ${p.from}-${p.to}) — فاندايك حرفياً</p></div>
+ <p class="mut">(${esc(name)} ${p.ch}: ${verseRange(p.from,p.to)}) — فاندايك حرفياً</p></div>
  ${mainPointsHtml(p.code)}
  <div class="card"><h2>السياق القريب</h2>
  ${before.length?`<h3>ما يسبق النص</h3>${before.map((v,i)=>`<p class="verse"><b class="gold">${p.from-before.length+i}</b> ${esc(v)}</p>`).join("")}`:""}

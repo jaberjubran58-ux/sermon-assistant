@@ -30,7 +30,11 @@ function settings(){
   if(s.model==="gemini-2.5-flash")s.model="gemini-3.5-flash-lite";
   return s;}catch(e){return{};}
 }
-function saveSettings(s){localStorage.setItem(SETTINGS_KEY,JSON.stringify(s));}
+function aiStorageFail(what){const m="تعذّر حفظ "+what+" محليًا؛ قد تكون المساحة ممتلئة. نزّل نسخة احتياطية كاملة وحرّر مساحة ثم أعد المحاولة.";
+ if(window.__features&&window.__features.storageAlert)return window.__features.storageAlert(m);
+ try{toast("⚠️ "+m);}catch(e){} return false;}
+function saveSettings(s){try{localStorage.setItem(SETTINGS_KEY,JSON.stringify(s));return true;}
+ catch(e){return aiStorageFail("إعدادات الذكاء");}}
 function systemPrompt(){
  try{return localStorage.getItem(PROMPT_KEY)||DEFAULT_PROMPT;}catch(e){return DEFAULT_PROMPT;}
 }
@@ -296,7 +300,7 @@ const QA_KEY="sermon-ai-bible-qa-v1";
 function qaHistory(){
  try{const x=JSON.parse(localStorage.getItem(QA_KEY)||"[]");return Array.isArray(x)?x:[];}catch(e){return[];}
 }
-function saveQaHistory(list){localStorage.setItem(QA_KEY,JSON.stringify(list.slice(0,50)));}
+function saveQaHistory(list){try{localStorage.setItem(QA_KEY,JSON.stringify(list.slice(0,50)));return true;}catch(e){return aiStorageFail("سجل الأسئلة");}}
 function qaDetailScreen(item){
  return window.openScreen("سؤال محفوظ",card(`
  <h2>${esc(item.question)}</h2>
@@ -436,7 +440,7 @@ function fullSermons(){
  try{const x=JSON.parse(localStorage.getItem(FULL_KEY)||"[]");return Array.isArray(x)?x:[];}
  catch(e){return[];}
 }
-function saveFullSermons(list){localStorage.setItem(FULL_KEY,JSON.stringify(list.slice(0,30)));}
+function saveFullSermons(list){try{localStorage.setItem(FULL_KEY,JSON.stringify(list.slice(0,30)));return true;}catch(e){return aiStorageFail("العظات الكاملة");}}
 const DRAFT_KEY="sermon-full-sermon-draft-v1";
 let memoryDraft=null;
 function fullDraft(){
@@ -447,7 +451,7 @@ function fullDraft(){
 function saveFullDraft(d){
  memoryDraft=d;
  try{localStorage.setItem(DRAFT_KEY,JSON.stringify(d));return true;}
- catch(e){return false;}
+ catch(e){aiStorageFail("مسودة العظة الكاملة (بقيت في ذاكرة الصفحة فقط)");return false;}
 }
 function clearFullDraft(fileId){
  const d=fullDraft();
@@ -465,31 +469,69 @@ function draftTextOf(d){
 function sermonTitleOf(f){
  return (f.edited&&f.edited.title)||(f.titles&&f.titles[f.chosenTitle])||"عظة";
 }
-function localOutlineText(f){
+function outlineKeywords(text){
+ const stop=new Set("في من إلى على عن أن إن ما لا لم لن هو هي كان كانت يكون تكون الذي التي الذين هذا هذه ذلك تلك مع عند لدى بين غير كل أي أيضا قد لقد ثم أو بل لكن حتى إذا إذ لما كي لأن كما منه منها فيه فيها به بها له لها عليه عليها إليه إليها عنه عنها وهو وهي فهو فهي وما ولا فلا أما إذا".split(" "));
+ const freq=new Map();
+ String(text||"").replace(/[ً-ٰٟ]/g,"").split(/[^\p{L}]+/u).forEach(w=>{
+  if(w.length<3||stop.has(w))return;
+  freq.set(w,(freq.get(w)||0)+1);});
+ return [...freq.entries()].sort((a,b)=>b[1]-a[1]||b[0].length-a[0].length).slice(0,4).map(x=>x[0]);
+}
+function localOutlineText(f,verses){
  const lines=[];
- lines.push("هيكل موسّع محلي — ليس عظة مكتملة");
+ const ref=refOf(f.bookName,f.chapter,f.from,f.to);
+ const vs=Array.isArray(verses)?verses.filter(Boolean):[];
+ lines.push("هيكل محلي موسّع للتعبئة — ليس عظة مكتملة");
  lines.push("");
  lines.push("العنوان المقترح: "+sermonTitleOf(f));
- lines.push("النص: "+f.bookName+" "+f.chapter+": "+f.from+"-"+f.to);
- if(f.occasion)lines.push("المناسبة: "+f.occasion);
+ lines.push("النص: "+ref+" — ترجمة فاندايك");
+ if(f.occasion&&f.occasion!=="بدون مناسبة محددة")lines.push("المناسبة: "+f.occasion);
  if(f.focus)lines.push("التركيز: "+f.focus);
  lines.push("");
- lines.push("المقدمة المقترحة:");
- lines.push((f.intros&&f.intros[f.chosenIntro])||"");
+ lines.push("المقدمة");
+ lines.push((f.intros&&f.intros[f.chosenIntro])||"ابدأ بمشهد من الحياة اليومية وسؤال يمس قلب السامع ويمهّد لفكرة النص، دون الدخول في شرح الآيات بعد.");
  lines.push("");
- lines.push("الفكرة المحورية:");
- lines.push(f.central||"");
- (f.axes||[]).forEach((a,i)=>{
+ lines.push("من المقدمة إلى النص");
+ lines.push("اربط سؤال المقدمة بالنص ("+ref+") بجسر طبيعي، ثم اقرأ النص بصوت واضح"+
+  (vs.length?": «"+vs.join(" ")+"» ("+ref+").":".")+
+  " الفكرة المحورية التي سنمشي وراءها: "+(f.central||"استخرج الفكرة المحورية من كلمات النص نفسه في جملة واحدة."));
+ const ctx=f.context||{};
+ const ctxBits=[ctx.author?"الكاتب: "+ctx.author:"",ctx.audience?"المخاطَبون: "+ctx.audience:"",
+  ctx.timeplace?"الزمان والمكان: "+ctx.timeplace:"",ctx.background||""].filter(Boolean);
+ if(ctxBits.length){
   lines.push("");
-  lines.push("المحور "+(i+1)+": "+a.title+" ("+a.ref+")");
-  lines.push(a.body||"");
-  lines.push("التطبيق: "+(a.app||""));
+  lines.push("سياق النص");
+  lines.push(ctxBits.join(" ")+" اذكر من السياق ما يلزم لفهم الآيات فقط، ثم ادخل إلى المحاور دون إطالة.");
+ }
+ const axes=(f.axes||[]).slice(0,3);
+ const n=Math.max(vs.length,1),groups=[[],[],[]];
+ vs.forEach((v,i)=>groups[Math.min(2,Math.floor(i*3/n))].push(f.from+i));
+ const roles=[
+  {lead:"ماذا يقول النص؟",ask:"توقّف عند كلمات هذه الآيات نفسها: من المتكلم، وما الأفعال والأسماء البارزة، وما الإعلان عن الله ووعده هنا؟",
+   app:"تطبيق هذا المحور: اقرأ الآيات بصوت مسموع كل صباح هذا الأسبوع واكتب جملة تلخّص إعلانها."},
+  {lead:"ماذا يعني في سياقه؟",ask:"كيف تتصل هذه الآيات بما قبلها وما بعدها وبفكرة المقطع كلها؟ ما الحاجة أو التوتر الذي تعالجه، وما الذي يتغيّر في فهمنا بسببه؟",
+   app:"تطبيق هذا المحور: شارك ما فهمته مع شخص قريب واسأله أين يرى نفسه في النص، وصلِّيا معًا."},
+  {lead:"ماذا نعمل به؟",ask:"ما الدعوة العملية الصريحة أو الضمنية في هذه الآيات؟ ما الذي يجب أن يتوقف أو يبدأ أو يتغيّر إن صدّقنا هذا الكلام؟",
+   app:"تطبيق هذا المحور: خطوة طاعة واحدة محددة هذا الأسبوع مستمدة من هذه الآيات بالذات، في البيت أو العمل أو الكنيسة."}];
+ const ord=["الأول","الثاني","الثالث"];
+ axes.forEach((a,i)=>{
+  const gv=groups[i].length?groups[i]:[f.from];
+  const gvs=gv.map(v=>vs[v-f.from]||"").filter(Boolean);
+  const aref=vs.length?refOf(f.bookName,f.chapter,gv[0],gv[gv.length-1]):(a.ref||ref);
+  const kw=outlineKeywords(gvs.join(" "));
+  lines.push("");
+  lines.push("المحور "+ord[i]+": "+a.title+" ("+aref+")");
+  if(gvs.length)lines.push("«"+gvs.join(" ")+"» ("+aref+" — فاندايك حرفيًا)");
+  lines.push(roles[i].lead+" "+roles[i].ask+
+   (kw.length?" كلمات مفتاحية من آيات هذا المحور تتوقف عندها: "+kw.join("، ")+".":"")+
+   (a.body?" من ملف العظة: "+a.body:""));
+  lines.push(a.app?"التطبيق: "+a.app:roles[i].app);
  });
  lines.push("");
- lines.push("الخاتمة والدعوة:");
- lines.push(f.conclusion||"");
+ lines.push("الخاتمة");
+ lines.push(f.conclusion||"اجمع خيط المحاور الثلاثة في صورة واحدة، ثم دعوة واضحة رقيقة للاستجابة بحسب النص، وصلاة ختامية قصيرة.");
  lines.push("");
- lines.push("تنبيه: هذا هيكل موسّع من بيانات ملف العظة على جهازك، وليس عظة مكتملة من 3000–3500 كلمة. لكتابة العظة الكاملة فعّل الذكاء الاصطناعي بمفتاحك من الإعدادات.");
+ lines.push("تنبيه صادق: هذا هيكل محلي للتعبئة مبني من آيات مقطعك وملف عظتك على جهازك، وليس عظة مكتملة من 3000 إلى 3500 كلمة. املأ كل محور بشرحك وأمثلتك، أو فعّل الذكاء الاصطناعي بمفتاحك من الإعدادات لكتابة العظة الكاملة.");
  return lines.join("\n");
 }
 async function generateFullSermon(f,opts,onProgress){
@@ -499,7 +541,7 @@ async function generateFullSermon(f,opts,onProgress){
  await loadBooks();
  const vs=await versesOf(f.book,f.chapter,f.from,f.to);
  const passage=vs.map((v,i)=>(f.from+i)+" "+v).join("\n");
- const ref=f.bookName+" "+f.chapter+": "+f.from+"-"+f.to;
+ const ref=refOf(f.bookName,f.chapter,f.from,f.to);
  const occasion=opts.occasion||f.occasion||"عظة أحد عادية";
  const audience=opts.audience||"جماعة الكنيسة العامة";
  const focus=opts.focus||f.focus||"";
@@ -722,8 +764,8 @@ window.openFullSermon=function(f){
  const draftWords0=hasDraft?countWords(draftTextOf(draft0)):0;
  const html=card(`
  <h2>اكتب عظة كاملة وفق النص</h2>
- <p><b>${esc(sermonTitleOf(f))}</b><br><span class="mut">${esc(f.bookName)} ${f.chapter}: ${f.from}-${f.to} — فاندايك</span></p>
- <p class="mut">الناتج عظة مكتوبة كاملة بين <b>3000 و3500 كلمة</b>: بهيكلية واضحة متدفقة: مقدمة دافئة، ثم ربطها بالنص والدخول إليه بسلاسة، ثم شرح السياق إن لزم مختصرًا، ثم ثلاثة محاور بعناوين مسجوعة متناسقة القافية (3–5 كلمات) يندمج داخل كل منها شرح آياته وأمثلة سورية حية وتطبيق ينساب، ثم خاتمة بتلخيص ودعوة وصلاة. تُكتب داخليًا على مراحل متتابعة مع عدّ كلمات فعلي وإكمال تلقائي حتى تدخل النطاق، أو يظهر عددها الحقيقي إن تعذّر. إن ضغطت الخدمة (503) تُعاد المحاولة تلقائيًا وتُحفظ المسودة محليًا حتى لا تضيع.</p>
+ <p><b>${esc(sermonTitleOf(f))}</b><br><span class="mut">${esc(f.bookName)} ${f.chapter}: ${verseRange(f.from,f.to)} — فاندايك</span></p>
+ <p class="mut">الناتج عظة مكتوبة كاملة بين <b>3000 و 3500 كلمة</b>: بهيكلية واضحة متدفقة: مقدمة دافئة، ثم ربطها بالنص والدخول إليه بسلاسة، ثم شرح السياق إن لزم مختصرًا، ثم ثلاثة محاور بعناوين مسجوعة متناسقة القافية (3–5 كلمات) يندمج داخل كل منها شرح آياته وأمثلة سورية حية وتطبيق ينساب، ثم خاتمة بتلخيص ودعوة وصلاة. تُكتب داخليًا على مراحل متتابعة مع عدّ كلمات فعلي وإكمال تلقائي حتى تدخل النطاق، أو يظهر عددها الحقيقي إن تعذّر. إن ضغطت الخدمة (503) تُعاد المحاولة تلقائيًا وتُحفظ المسودة محليًا حتى لا تضيع.</p>
  <div class="word-counter" id="fullCounter" aria-live="polite">عدّاد الكلمات: ${draftWords0} / الهدف 3000–3500 كلمة</div>
  <p class="mut"><b>حالة الذكاء الاصطناعي:</b> ${esc(aiStatusText(s))}</p>
  ${hasDraft?`<div class="warn" id="fullDraftBanner">توجد مسودة عظة محفوظة على هذا الجهاز (${draftWords0} كلمة) لم تكتمل بعد. يمكنك إكمالها من حيث توقفت دون إعادة الكتابة من الصفر.</div>
@@ -778,7 +820,7 @@ window.openFullSermon=function(f){
    out.querySelector("#fullSave").onclick=()=>{
     const list=fullSermons();
     list.unshift({id:"full"+Date.now(),fileId:f.id,title:title,
-     ref:f.bookName+" "+f.chapter+": "+f.from+"-"+f.to,
+     ref:refOf(f.bookName,f.chapter,f.from,f.to),
      text:ta.value,words:countWords(ta.value),at:Date.now()});
     saveFullSermons(list);
     if(countWords(ta.value)>=3000)clearFullDraft(f.id);
@@ -788,9 +830,12 @@ window.openFullSermon=function(f){
    out.querySelector("#fullPrint2").onclick=()=>printSermon(title,ta.value);
    out.querySelector("#fullDownload2").onclick=()=>downloadSermon(title,ta.value);
   };
-  root.querySelector("#fullOutline").onclick=()=>{
-   msg.textContent="هذا هيكل موسّع محلي من ملف العظة، وليس عظة مكتملة.";
-   showEditor(sermonTitleOf(f),localOutlineText(f),"هيكل محلي موسّع، ليس عظة مكتملة.");
+  root.querySelector("#fullOutline").onclick=async()=>{
+   msg.textContent="جارٍ تجهيز الهيكل المحلي من آيات المقطع…";
+   let vs=[];
+   try{await loadBooks();vs=await versesOf(f.book,f.chapter,f.from,f.to);}catch(e){}
+   msg.textContent="هذا هيكل محلي للتعبئة من آيات مقطعك وملف عظتك، وليس عظة مكتملة.";
+   showEditor(sermonTitleOf(f),localOutlineText(f,vs),"هيكل محلي للتعبئة، ليس عظة مكتملة.");
   };
   const gen=root.querySelector("#fullGenerate");
   const run=async resumeDraft=>{
@@ -901,7 +946,7 @@ function asArray(x,max){return Array.isArray(x)?x.slice(0,max||20):[];}
 async function generateAIChecked(s){
  await loadBooks();
  const b=bookByCode(s.code),name=shortName(b),vs=await versesOf(s.code,s.ch,s.from,s.to);
- const user=`جهّز ملف عظة عربيًا كاملًا للنص ${name} ${s.ch}: ${s.from}-${s.to} (فاندايك)${s.occasion&&s.occasion!=="بدون مناسبة محددة"?"، المناسبة: "+s.occasion:""}${s.focus?"، التركيز: "+s.focus:""}.
+ const user=`جهّز ملف عظة عربيًا كاملًا للنص ${name} ${s.ch}: ${verseRange(s.from,s.to)} (فاندايك)${s.occasion&&s.occasion!=="بدون مناسبة محددة"?"، المناسبة: "+s.occasion:""}${s.focus?"، التركيز: "+s.focus:""}.
 نص آيات المقطع معطى لك فعليًا من بيانات الكتاب داخل التطبيق، وهو نص ترجمة فاندايك العربية حرفيًا:
 ${vs.map((v,i)=>(s.from+i)+" "+v).join("\n")}
 دقة الشواهد الكتابية ملزمة: أي آية مقتبسة يجب أن تكون حرفيًا من ترجمة فاندايك العربية حصرًا، لا إعادة صياغة ولا ترجمة أخرى ولا نص من ذاكرة النموذج. اقتبس حرفيًا فقط من نص الآيات المعطاة لك في الموجّه من بيانات الكتاب داخل التطبيق، وضع الشاهد (السفر والإصحاح والآية) بجانب كل اقتباس. ممنوع اختلاق أو تحريف أي شاهد أو آية. إن لم يتوفر نص آية مرجعية إضافية حرفيًا في المعطيات فلا تقتبسها ولا تضع كلامها بين علامتي اقتباس، بل أَحِل إليها بشاهدها فقط أو صِف مضمونها بكلماتك دون علامتي اقتباس.

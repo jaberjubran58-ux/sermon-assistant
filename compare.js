@@ -135,7 +135,7 @@ async function renderCompare(app) {
       .filter(x => x.v >= from && x.v <= to + 1);
     const cmpHtml = `
     ${note ? `<p class="mut">⚠️ ${esc(note)}</p>` : ""}
-    <h3>${esc(cmpBookName(code))} ${ch}: ${from}-${to}</h3>
+    <h3>${esc(cmpBookName(code))} ${ch}: ${verseRange(from,to)}</h3>
     <table class="cmp"><tr><th>آية</th><th>فاندايك</th><th dir="ltr">KJV 1769</th></tr>
     ${rows.map(r => `<tr><td><b class="gold">${esc(r.v)}</b>${r.split ? `<br><span class="mut">KJV ${r.kjvV}</span>` : ""}</td>
       <td class="verse" style="font-size:19px">${esc(r.vd)}</td>

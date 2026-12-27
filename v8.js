@@ -50,7 +50,7 @@ function structureWords(f){const e=editedOf(f);
  parts.total=Object.values(parts).reduce((a,b)=>a+b,0);return parts;}
 const _structureText=structureText;
 structureText=function(f){const e=editedOf(f);
- return [e.title,`${f.bookName} ${f.chapter}: ${f.from}-${f.to} — فاندايك`,"",
+ return [e.title,`${f.bookName} ${f.chapter}: ${verseRange(f.from,f.to)} — فاندايك`,"",
  "المقدمة:",e.intro,"","الفكرة المحورية:",e.central,"",
  ...e.axes.flatMap((a,i)=>[`${i+1}. ${a.title} (${a.ref})`,a.body,"التطبيق: "+a.app,""]),
  "الخاتمة والدعوة:",e.conclusion,"","الصلاة:",e.prayer,"","— Gado · مساعد بناء العظات · فكرة Samuel Samaan"].join("\n");};
@@ -216,12 +216,12 @@ p{margin:6pt 0;text-align:justify}
 </style></head><body>
 <div class="wm" aria-hidden="true">Gado</div>
 <h1>${esc(e.title)}</h1>
-<p class="ref">${esc(f.bookName)} ${f.chapter}: ${f.from}-${f.to} — ترجمة فاندايك${f.occasion?" · "+esc(f.occasion):""}</p>
+<p class="ref">${esc(f.bookName)} ${f.chapter}: ${verseRange(f.from,f.to)} — ترجمة فاندايك${f.occasion?" · "+esc(f.occasion):""}</p>
 <p class="meta">نحو ${w.total} كلمة — إلقاء تقديري ${minutesFor(w.total)} دقيقة</p>
 <h2>مقدمة</h2><p>${esc(e.intro)}</p>
 <h2>النص الكتابي</h2>
 ${vs.map((v,i)=>`<p class="verse"><b>${f.from+i}</b> ${esc(v)}</p>`).join("")}
-<p class="ref">(${esc(f.bookName)} ${f.chapter}: ${f.from}-${f.to})</p>
+<p class="ref">(${esc(f.bookName)} ${f.chapter}: ${verseRange(f.from,f.to)})</p>
 <h2>الفكرة المحورية</h2><p>${esc(e.central)}</p>
 ${e.axes.map((a,i)=>`<h3>${i+1}. ${esc(a.title)} (${esc(a.ref)})</h3><p>${esc(a.body)}</p><p class="app"><b>التطبيق:</b> ${esc(a.app)}</p>`).join("")}
 ${ill.length?`<h2>أمثلة تقرّب النص</h2>${ill.map(([k,v])=>`<p><b>${esc(k)}:</b> ${esc(v)}</p>`).join("")}`:""}
@@ -260,7 +260,7 @@ table{width:100%;border-collapse:collapse}td,th{border:1px solid #999;padding:6p
 </style></head><body>
 <div class="wm" aria-hidden="true">Gado</div>
 <h1>${esc(e.title)}</h1>
-<p style="text-align:center">${esc(f.bookName)} ${f.chapter}: ${f.from}-${f.to} — فاندايك</p>
+<p style="text-align:center">${esc(f.bookName)} ${f.chapter}: ${verseRange(f.from,f.to)} — فاندايك</p>
 <h2>الرسالة المركزية</h2><p>${esc(e.central)}</p>
 <h2>المحاور والانتقالات</h2>
 ${e.axes.map((a,i)=>`<p class="axis">${i+1}. ${esc(a.title)} <span style="color:#1455a5">(${esc(a.ref)})</span></p>
@@ -377,7 +377,7 @@ async function openPulpit(f){
  const vs=await versesOf(f.book,f.chapter,f.from,f.to);
  const sections=[
   `<div class="title-big" style="font-size:42px">${rhymeHtml(e.title)}</div>
-   <p style="text-align:center" class="mut">${esc(f.bookName)} ${f.chapter}: ${f.from}-${f.to}</p>
+   <p style="text-align:center" class="mut">${esc(f.bookName)} ${f.chapter}: ${verseRange(f.from,f.to)}</p>
    <h2>المقدمة</h2><p>${esc(e.intro)}</p>`,
   `<h2>النص</h2>${vs.map((v,i)=>`<p class="verse" style="font-size:32px"><b class="gold">${f.from+i}</b> ${esc(v)}</p>`).join("")}
    <h2>الرسالة المركزية</h2><p>${esc(e.central)}</p>`,
@@ -703,6 +703,31 @@ async function buildSearchIndex(){
   _searchIndex={verses,studies};return _searchIndex;})();
  return _searchBuilding;
 }
+function searchScore(normText,q){
+ if(!normText||!q||!normText.includes(q))return -1;
+ let count=0,pos=normText.indexOf(q),first=pos;
+ while(pos>=0&&count<20){count++;pos=normText.indexOf(q,pos+q.length);}
+ const words=normText.split(/\s+/).filter(Boolean);
+ const exactWord=words.includes(q)?18:0;
+ const starts=normText.startsWith(q)?14:0;
+ const early=Math.max(0,12-Math.floor(first/18));
+ const brevity=Math.max(0,10-Math.floor(words.length/6));
+ return count*22+exactWord+starts+early+brevity;
+}
+function highlightSearch(text,rawQuery){
+ const q=norm(rawQuery||"");if(q.length<2)return esc(text);
+ // خريطة من النص المطبّع إلى مواضع النص الأصلي حتى يبقى التشكيل كما هو
+ const src=String(text||"");let flat="";const map=[];
+ for(let i=0;i<src.length;i++){const c=norm(src[i]);
+  for(const ch of c){flat+=ch;map.push(i);}}
+ let out="",last=0,pos=flat.indexOf(q),hits=0;
+ while(pos>=0&&hits<12){
+  const a=map[pos],b=map[pos+q.length-1]+1;
+  out+=esc(src.slice(last,a))+"<mark>"+esc(src.slice(a,b))+"</mark>";
+  last=b;hits++;pos=flat.indexOf(q,pos+q.length);
+ }
+ return out+esc(src.slice(last));
+}
 doSearch=async function(raw){
  const out=$("#searchOut"),q=norm(raw);
  if(q.length<2){out.innerHTML='<p class="mut">اكتب كلمة من حرفين على الأقل.</p>';return;}
@@ -712,28 +737,72 @@ doSearch=async function(raw){
  const m=raw.match(/(\d+)\s*[:：]\s*(\d+)/);
  const bk=books.find(b=>q.includes(norm(shortName(b)))||norm(shortName(b)).includes(q.split(" ")[0]));
  if(m&&bk)html+=`<h3>دراسة مقطع</h3><button class="result" data-passage="${bk.code}|${m[1]}|${m[2]}|${m[2]}">🔍 دراسة ${esc(shortName(bk))} ${m[1]}: ${m[2]} معمقة</button>`;
- const tp=allTopics().filter(t=>norm(t[0]).includes(q)||q.includes(norm(t[0])));
- if(tp.length)html+=`<h3>مواضيع</h3>`+tp.map(t=>`<button class="result" data-topic="${esc(t[0])}">🗂️ موضوع: ${esc(t[0])} (${t[1].length} شاهداً)</button>`).join("");
- const bs=idx.studies.filter(s=>s.text.includes(q)).slice(0,8);
- if(bs.length)html+=`<h3>دراسات خلفية أسفار</h3>`+bs.map(s=>{const b=bookByCode(s.code);
-  return `<button class="result" data-book="${s.code}">📖 دراسة سفر ${esc(shortName(b))} — ${esc((BOOK_INFO[s.code]||[])[2]||"")}</button>`;}).join("");
- const fs=files.filter(f=>norm(JSON.stringify(f)).includes(q));
- if(fs.length)html+=`<h3>ملفات عظاتك</h3>`+fs.map(f=>`<button class="result" data-file="${f.id}">✍️ ${esc(f.bookName)} ${f.chapter}: ${f.from}-${f.to} — ${esc((f.edited&&f.edited.title)||f.titles[f.chosenTitle]||"")}</button>`).join("");
+ const tp=allTopics().filter(t=>norm(t[0]).includes(q)||q.includes(norm(t[0])))
+  .sort((a,b)=>searchScore(norm(b[0]),q)-searchScore(norm(a[0]),q));
+ if(tp.length)html+=`<h3>مواضيع (${tp.length})</h3>`+tp.slice(0,12).map(t=>`<button class="result" data-topic="${esc(t[0])}">🗂️ موضوع: ${highlightSearch(t[0],raw)} (${t[1].length} شاهداً)</button>`).join("");
+ const bs=idx.studies.map(s=>({s,score:searchScore(s.text,q)})).filter(x=>x.score>=0)
+  .sort((a,b)=>b.score-a.score).slice(0,8);
+ if(bs.length)html+=`<h3>دراسات خلفية أسفار</h3>`+bs.map(({s})=>{const b=bookByCode(s.code);
+  return `<button class="result" data-book="${s.code}">📖 دراسة سفر ${esc(shortName(b))} — ${highlightSearch((BOOK_INFO[s.code]||[])[2]||"",raw)}</button>`;}).join("");
+ const fs=files.map(f=>({f,score:searchScore(norm(JSON.stringify(f)),q)})).filter(x=>x.score>=0)
+  .sort((a,b)=>b.score-a.score);
+ if(fs.length)html+=`<h3>ملفات عظاتك (${fs.length})</h3>`+fs.map(({f})=>`<button class="result" data-file="${f.id}">✍️ ${esc(f.bookName)} ${f.chapter}: ${verseRange(f.from,f.to)} — ${highlightSearch((f.edited&&f.edited.title)||f.titles[f.chosenTitle]||"",raw)}</button>`).join("");
  const lx=lexSearch(raw);
- if(lx.length)html+=`<h3>قاموس اللغات الأصلية (${lx.length})</h3>`+lx.slice(0,10).map(w=>`<button class="result" data-lex="${esc(w.strong)}">${esc(w.form)} <span dir="ltr">${esc(w.tr)}</span> — ${esc(w.lang)} سترونج ${esc(w.strong)}: ${esc(w.meaning)}</button>`).join("");
- const pl=allPlaces().filter(p=>norm(p[0]).includes(q)||norm(p[1]).includes(q));
- if(pl.length)html+=`<h3>أماكن كتابية</h3>`+pl.slice(0,6).map(p=>`<button class="result" data-go2="places">📍 ${esc(p[0])} — ${esc(p[1])}</button>`).join("");
- const verses=[];
- for(const e of idx.verses){if(e[4].includes(q)){verses.push(e);if(verses.length>=60)break;}}
- if(verses.length)html+=`<h3>آيات من فاندايك (${verses.length}${verses.length>=60?"+":""})</h3>`+
-  verses.map(([code,c,v,t])=>{const b=bookByCode(code);
-   return `<button class="result" data-passage="${code}|${c}|${v}|${v}"><span class="verse">${esc(t)}</span><br><span class="gold">(${esc(shortName(b))} ${c}: ${v})</span> — اضغط لدراسة معمقة</button>`;}).join("");
+ if(lx.length)html+=`<h3>قاموس اللغات الأصلية (${lx.length})</h3>`+lx.slice(0,10).map(w=>`<button class="result" data-lex="${esc(w.strong)}">${esc(w.form)} <span dir="ltr">${esc(w.tr)}</span> — ${esc(w.lang)} سترونج ${esc(w.strong)}: ${highlightSearch(w.meaning,raw)}</button>`).join("");
+ const pl=allPlaces().filter(p=>norm(p[0]).includes(q)||norm(p[1]).includes(q))
+  .sort((a,b)=>searchScore(norm(b[0]+" "+b[1]),q)-searchScore(norm(a[0]+" "+a[1]),q));
+ if(pl.length)html+=`<h3>أماكن كتابية (${pl.length})</h3>`+pl.slice(0,6).map(p=>`<button class="result" data-go2="places">📍 ${highlightSearch(p[0],raw)} — ${highlightSearch(p[1],raw)}</button>`).join("");
+ // آيات فاندايك: كل النتائج مرتبة بالأهمية، مع تصفية بالعهد/السفر وعرض المزيد
+ const bookOrder=new Map(books.map((b,i)=>[b.code,i]));
+ const allVerses=[];
+ for(const e of idx.verses){
+  const score=searchScore(e[4],q);
+  if(score>=0)allVerses.push({code:e[0],ch:e[1],v:e[2],text:e[3],score,
+   order:bookOrder.get(e[0])||0});
+ }
+ allVerses.sort((a,b)=>b.score-a.score||a.order-b.order||a.ch-b.ch||a.v-b.v);
  const ms=Math.round(performance.now()-t0);
- out.innerHTML=(html||'<p class="mut">لا نتائج. جرّب كلمة أخرى أو شاهداً مثل: رومية 10: 9</p>')
-  +`<p class="mut">بحث مفهرس في ${idx.verses.length} آية و66 دراسة — ${ms} مللي ثانية.</p>`;
+ const verseSection=allVerses.length?`<h3>آيات من فاندايك (<span id="verseCount">${allVerses.length}</span>) — مرتبة بالأهمية</h3>
+  <div class="row">
+   <div><label>العهد</label><select id="searchTestament">
+    <option value="">العهدان معًا</option><option value="old">العهد القديم</option>
+    <option value="new">العهد الجديد</option></select></div>
+   <div><label>السفر</label><select id="searchBook">
+    <option value="">كل الأسفار</option>
+    ${books.map(b=>`<option value="${b.code}">${esc(shortName(b))}</option>`).join("")}
+   </select></div>
+  </div>
+  <div id="verseResults"></div>
+  <button id="verseMore" class="primary" style="display:none"></button>`:"";
+ out.innerHTML=(html||verseSection?html+verseSection:
+  '<p class="mut">لا نتائج. جرّب كلمة أخرى أو شاهداً مثل: رومية 10: 9</p>')
+  +`<p class="mut">بحث مفهرس في ${idx.verses.length} آية و66 دراسة — ${ms} مللي ثانية. الترتيب بالأهمية: تكرار الكلمة ودقتها وقربها وقصر الآية.</p>`;
  wireStudyLinks(out);
+ if(allVerses.length){
+  const PAGE=60;let shown=PAGE;
+  const box=out.querySelector("#verseResults"),more=out.querySelector("#verseMore"),
+   countEl=out.querySelector("#verseCount"),
+   testamentSel=out.querySelector("#searchTestament"),bookSel=out.querySelector("#searchBook");
+  const filtered=()=>allVerses.filter(x=>
+   (!testamentSel.value||(testamentSel.value==="old"?x.order<39:x.order>=39))&&
+   (!bookSel.value||x.code===bookSel.value));
+  const renderVerses=()=>{
+   const list=filtered();
+   countEl.textContent=list.length;
+   box.innerHTML=list.slice(0,shown).map(x=>{const b=bookByCode(x.code);
+    return `<button class="result" data-passage="${x.code}|${x.ch}|${x.v}|${x.v}"><span class="verse">${highlightSearch(x.text,raw)}</span><br><span class="gold">(${esc(shortName(b))} ${x.ch}: ${x.v})</span> — اضغط لدراسة معمقة</button>`;}).join("")
+    ||'<p class="mut">لا آيات مطابقة لهذه التصفية.</p>';
+   wireStudyLinks(box);
+   const left=list.length-shown;
+   more.style.display=left>0?"":"none";
+   if(left>0)more.textContent=`عرض المزيد (${left} آية باقية)`;
+  };
+  more.onclick=()=>{shown+=PAGE;renderVerses();};
+  testamentSel.onchange=()=>{shown=PAGE;renderVerses();};
+  bookSel.onchange=()=>{shown=PAGE;renderVerses();};
+  renderVerses();
+ }
 };
-
 /* ---------- بحث بالشاهد الصوتي/المكتوب ---------- */
 // محلل شواهد واسع: أسماء الأسفار الـ66 بصيغها الشائعة والمختصرة والبديلة إملائيًا،
 // أرقام عربية ومشرقية ومكتوبة بالحروف، وترتيبات (إصحاح/فصل/آية/عدد) وفواصل مختلفة.
@@ -1088,9 +1157,10 @@ renderHome=async function(app){
  $("#goBank").onclick=()=>{state.view="bank";render();window.scrollTo(0,0);};
  const bn=$("#backupNow");
  if(bn)bn.onclick=()=>{
+  if(window.__features&&window.__features.backupScreen){window.__features.backupScreen();return;}
   downloadBlob(new Blob([JSON.stringify({files,deleted:tombstones()},null,1)],{type:"application/json"}),
    "نسخة-عظاتي-"+new Date().toISOString().slice(0,10)+".json");
-  localStorage.setItem(LS_BACKUP,String(Date.now()));
+  try{localStorage.setItem(LS_BACKUP,String(Date.now()));}catch(e){}
   toast("نُزّلت النسخة الاحتياطية؛ احفظها خارج الهاتف أيضاً");render();};
 };
 const _renderStudy=renderStudy;
@@ -1130,7 +1200,7 @@ function planReminderHtml(){
  const days=Math.ceil((sun-Date.now())/86400000);
  return `<div class="banner"><h3>🗓️ أحد هذا الأسبوع (${sun.toLocaleDateString("ar")})</h3>
  <p><b class="gold">${esc(item.occasion)}</b> — ${esc(item.theme||"")}<br>
- النص المقترح: ${esc(item.bookName||(bookByCode(item.code)?shortName(bookByCode(item.code)):item.code))} ${item.ch}: ${item.from}-${item.to}
+ النص المقترح: ${esc(item.bookName||(bookByCode(item.code)?shortName(bookByCode(item.code)):item.code))} ${item.ch}: ${verseRange(item.from,item.to)}
  ${days<=3?"<br><b>الخدمة قريبة؛ جهّز عظتك من الآن.</b>":""}</p>
  <p class="mut">تنبيه داخل التطبيق عند فتحه؛ لا إشعارات خلفية مضمونة دون فتح التطبيق.</p>
  <button data-plan-sermon="${item.code}|${item.ch}|${item.from}|${item.to}">جهّز عظة أحد هذا الأسبوع</button>
@@ -1195,12 +1265,17 @@ async function renderBank(app){
  <div><label>الموضوع</label><input id="bankTopic" placeholder="رجاء"></div></div>
  <label>النص</label><textarea id="bankText" rows="4"></textarea>
  <label>كلمات مفتاحية للمطابقة</label><input id="bankKw" placeholder="رجاء خوف انتظار">
+ <label>وسوم (اختياري)</label><input id="bankTags" placeholder="عائلة شباب تعزية">
+ <label>النص المرتبط (اختياري)</label><input id="bankRef" placeholder="فيلبي 4: 7">
+ <p class="mut">موادّك تُحفظ على جهازك فقط ولا تُنشر تلقائيًا؛ صدّرها من «بنك بصمة سوري حي» إن أردت مشاركتها.</p>
  <button class="primary" id="bankAdd">أضف إلى بنكي</button></div>
  <div class="card"><input id="bankQ" placeholder="ابحث بالموضوع أو الكلمة...">
  <div style="margin-top:8px">${topics.map(t=>`<button data-banktopic="${esc(t)}">${esc(t)}</button>`).join("")}</div></div>
  <div id="bankList">${all.map((x,i)=>`<div class="card" data-bankitem="${esc(norm(x.topic+" "+x.text+" "+(x.keywords||"")))}">
   <span class="badge">${esc(x.kind)}</span> <span class="badge conf">${esc(x.topic)}</span>
-  ${x.mine?'<span class="badge">من عندي</span>':""}
+  ${x.mine?'<span class="badge">⭐ من عندي</span>':""}
+  ${x.ref?`<span class="badge">${esc(x.ref)}</span>`:""}
+  ${x.tags?String(x.tags).split(/[\s،,]+/).filter(Boolean).map(t=>`<span class="chip">#${esc(t)}</span>`).join(" "):""}
   <p>${esc(x.text)}</p>
   <button data-bankcopy="${i}">نسخ</button>
   ${x.mine?`<button data-bankdel="${x.id}" class="danger">حذف</button>`:""}</div>`).join("")}</div>`;
